@@ -1,0 +1,53 @@
+二叉搜索树、中序遍历、开区间、边界值
+给一棵有 1 到 10⁴ 个结点的二叉树，值可取任意 32 位有符号整数。判断每个结点是否都满足左子树全部值严格小于自己、右子树全部值严格大于自己。相等也算违规。
+层序 [8,4,12,null,null,6,15] ⇒ false
+6 是 12 的左孩子，所以小于 12 没有问题。但 6 同时位于 8 的右子树，必须大于 8。只比较父与子无法看到这一层约束。
+*8~4|*12~·|·|*6|15
+@把整棵树读成一列，检查是否严格递增
+中序遍历的顺序是先左子树，再根，最后右子树。如果树合法，左边整段都小于根，右边整段都大于根，两段内部又分别有序。递归应用，最终整列严格递增。
+反过来，在中序序列中，每个结点的左子树全部位于它之前，右子树全部位于它之后。若整列严格递增，每个结点的条件就全部满足。检查相邻项足够，因为严格小于具有传递性。
+例子依次读到 4、8、6、12、15。看到 8 后紧跟 6，已经能断定不合法。下面的写法先存完整序列再判断，容易核对，但保存了用不到的数据。
+#O(n)|O(n)|遍历写入 n 个值，再比较最多 n−1 对。数组占 O(n)，加上 O(h) 高度的调用栈，总空间仍为 O(n)。
+class Solution {
+public:
+    void visit(TreeNode* x, vector<int>& values) {
+        if (!x) return;
+        visit(x->left, values);
+        values.push_back(x->val);
+        visit(x->right, values);
+    }
+    bool isValidBST(TreeNode* root) {
+        vector<int> values;
+        visit(root, values);
+        for (int i = 1; i < (int)values.size(); ++i)
+            if (values[i - 1] >= values[i]) return false;
+        return true;
+    }
+};
+@把祖先的要求带下去，只传两个界限
+不必等整列写完。进入一棵子树时，记住其中所有结点必须落入的开区间 (lo, hi)。开区间表示两个端点都不能取。根一开始不受约束，用比所有 int 值更小和更大的 long long 边界包住它。
+若当前值 v 在区间内，左边还必须小于 v，所以左子树的区间缩成 (lo, v)。右边还必须大于 v，因此改为 (v, hi)。每次只替换一侧，另一侧继续携带祖先的限制。
+空子树没有违规值，直接通过。只要有一处越界就返回 false。C++ 的 && 会在左边失败时停止计算右边，可以提前结束。
+#O(n)|O(h)|每个结点至多检查一次，每层只传两个界限。平衡树的栈深 O(log n)，单链仍为 O(n)。最坏情况下需要看完所有结点才能确认合法。
+class Solution {
+public:
+    bool check(TreeNode* x, long long lo, long long hi) {
+        if (!x) return true;
+        long long v = x->val;
+        if (v <= lo || v >= hi) return false;
+        return check(x->left, lo, v) &&
+               check(x->right, v, hi);
+    }
+    bool isValidBST(TreeNode* root) {
+        return check(root, LLONG_MIN, LLONG_MAX);
+    }
+};
+!沿着祖先传下来的区间找违规值
+根 8|−∞,*8,+∞|8 在允许范围内。走左边时上界变成 8，走右边时下界变成 8。
+左侧 4|−∞,*4,8|4 小于 8。两个孩子都是空树，左子树检查完成。
+右侧 12|8,*12,+∞|12 大于 8。走向它的左孩子时，上界缩到 12，下界保留 8。
+检查 6|*6,8,12|6 跑到了区间 (8,12) 外面，立刻返回 false，不必再看 15。
+?直接拿 INT_MIN 和 INT_MAX 当开区间端点，会误判值恰好等于它们的合法单结点树。改用更宽的 long long。
+?根为 2、右孩子也为 2，是否通过？|不通过。右侧下界是 2，值必须严格大于它。
+?已经学过中序，能不存整个数组吗？|可以。用前一个访问到的结点指针记录上个值，初始为空。新值必须严格更大，这样也只用 O(h) 调用栈。
+=TreeNode a(8),b(4),c(12),d(6),e(15),f(INT_MIN);a.left=&b;a.right=&c;c.left=&d;c.right=&e;assert(!Solution().isValidBST(&a));d.val=9;assert(Solution().isValidBST(&a));assert(Solution().isValidBST(&f));

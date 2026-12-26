@@ -1,0 +1,89 @@
+字符串切分、前缀可达、动态规划、前缀树
+给定长 1～300 的小写字符串 s 和 1～1000 个不同的小写单词，单词长度 1～20。可反复使用同一单词，判断能否把 s 完整切成若干词典单词，字符不能遗漏、重排或重叠。
+s = "abcab"，词典 = ["a","ab","bc"] ⇒ true
+若先贪心取最长的 ab，剩余 cab 没有以 c 开头的词。改选 a 就能继续接上 bc、ab。图中高亮首尾的 a 与 ab，中间两格对应 bc。
+*a|b|c|*a|*b
+@从下一个未匹配的位置试遍单词
+假设前 i 个字符已经匹配，从下标 i 开始，逐个试词典里的单词。若长度和内容都合适，就从这个词末尾继续。恰好到达 s 的末尾才算成功。用 compare 原地比较字符，可以省去创建子串的拷贝。
+这个递归搜索了所有切分方式。问题在于不同切分可能到达同一个 i，例如 a 和 aa 都在词典中时，aa 可以用一个词或两个词完成，剩余的工作却完全相同。
+#O(2ⁿ·D·L) 上界|O(n)|n 是串长，D 是单词数，L 是最大词长。每个空隙有切与不切两种选择，前缀切法合计至多指数级。每次尝试 D 个词，各至多比较 L 个字符，递归深度不超过 n。
+class Solution {
+    bool go(string& s, int i, vector<string>& dict) {
+        if (i == (int)s.size()) return true;
+        for (const string& w : dict)
+            if (s.compare(i, w.size(), w) == 0 &&
+                go(s, i + w.size(), dict)) return true;
+        return false;
+    }
+public:
+    bool wordBreak(string s, vector<string>& dict) {
+        return go(s, 0, dict);
+    }
+};
+@把所有切法汇合到同一个前缀位置
+画出 0 到 n 共 n+1 个边界。ok[i] 表示前 i 个字符能完整切分。空前缀天然可达。只从可达边界出发，若匹配一个长度 k 的单词，就标记 ok[i+k]。每次向右移动，因此从左到右扫描即可，处理过的位置不必回头。
+#O(n·D·L)|O(n)|每个起点最多查 D 个单词，每词逐字比较至多 L 次。可达表长 n+1。这里及下文不计接口传入的字符串。
+class Solution {
+public:
+    bool wordBreak(string s, vector<string>& dict) {
+        int n = s.size();
+        vector<char> ok(n + 1);
+        ok[0] = 1;
+        for (int i = 0; i < n; ++i) {
+            if (!ok[i]) continue;
+            for (const string& w : dict)
+                if (s.compare(i, w.size(), w) == 0)
+                    ok[i + w.size()] = 1;
+        }
+        return ok[n];
+    }
+};
+@把词典相同的开头合并成一条路
+如果很多词都以 a 开头，前一版会在同一位置反复比较 a。建立一棵前缀树，每个结点有 26 个方向，沿单词字母逐步建路，单词结束的结点做标记。根用编号 0 表示，孩子从 1 开始编号。
+从可达位置沿 s 的字母走树，走到词尾就标记新边界，但还要继续走，因为短词可能是长词的前缀。一旦缺少某条边，所有更长的匹配都不可能成立，可以停下。
+#O(S + nL)|O(S + n)|S 是词典总字符数，固定字母表下建树用 O(S) 时间和空间。每个可达起点最多深入 L 层，另用 n+1 个可达标记。
+class Solution {
+    struct Node {
+        int next[26]{};
+        bool end = false;
+    };
+public:
+    bool wordBreak(string s, vector<string>& dict) {
+        vector<Node> tree(1);
+        for (const auto& w : dict) {
+            int u = 0;
+            for (char c : w) {
+                int x = c - 'a';
+                if (!tree[u].next[x]) {
+                    tree[u].next[x] = tree.size();
+                    tree.emplace_back();
+                }
+                u = tree[u].next[x];
+            }
+            tree[u].end = true;
+        }
+        int n = s.size();
+        vector<char> ok(n + 1);
+        ok[0] = 1;
+        for (int i = 0; i < n; ++i) {
+            if (!ok[i]) continue;
+            int u = 0;
+            for (int j = i; j < n; ++j) {
+                u = tree[u].next[s[j] - 'a'];
+                if (!u) break;  // 没有这条路
+                if (tree[u].end) ok[j+1] = 1;
+            }
+        }
+        return ok[n];
+    }
+};
+!从边界 0 走到边界 5
+开始|*0,·,·,·,·,·|数字表示已知可达的前缀长度。
+从 0 走|0,*1,*2,·,·,·|沿 a 找到第一个词尾，再沿 b 找到 ab 的词尾。两条路线都留下来。
+从 1 走|0,1,2,*3,·,·|读 bc，跳到边界 3。此时 a 和 bc 已完整匹配。
+从 2 走|0,1,*2,3,·,·|根没有字母 c 的路径，这个起点失败，不会影响边界 3。
+从 3 走|0,1,2,3,*4,*5|再次匹配 a 和 ab，末尾 5 已可达，返回 true。
+?只有走到带有 end 标记的结点才能切开。例如词典只有 abc 时，前缀 ab 虽有一条路径，却不是完整单词。
+?若只允许每个词使用一次，ok[i] 够用吗？|不够。相同边界可能消耗了不同单词，还要记录哪些词已经使用。
+?为什么 ok[0] 必须为真？|它相当于第一条路的出发点。没有这个初始状态，即使整个串就是一个单词也不会开始匹配。
+=vector<string>d{"a","ab","bc"};assert((Solution().wordBreak("abcab",d) && !Solution().wordBreak("cab",d)));

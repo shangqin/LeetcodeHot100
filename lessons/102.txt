@@ -1,0 +1,64 @@
+二叉树、广度优先搜索、队列、层次边界
+给定一棵可能为空的二叉树，最多 2000 个结点。把每层的值从左到右放进一个数组，再按从根到最深层的顺序返回这些数组。缺失的孩子不占位置。
+层序 [8,4,9,null,6,7,10] ⇒ [[8],[4,9],[6,7,10]]
+第二层先读 4 再读 9，下一层先收 4 的右孩子 6，随后是 9 的两个孩子。图中空位只用于标出结构，不放进答案。
+8~*4|*9~·|6|7|10
+@指定深度，一次只收一层
+把根的深度记为 0。要收深度 d 的结点，就把任务交给左右孩子，各自收深度 d−1。剩余距离降到 0 时记下当前值，不必再向下走。每次先走左边再走右边，同层结果自然保持从左到右。
+依次尝试 d = 0、1、2……。某次结果为空就能停，因为所有更深的结点都要经过这一层。这个办法直观，却为了走到下一层一再访问靠近根的结点。
+#最坏 O(n²)|O(h)|n 为结点数，h 为树高。每个目标深度至多走 n 个结点，共 O(nh)，链上累计 1 + 2 + … + n。除最终输出外，递归需要 O(h) 栈，当前行通过 move 转给输出。
+class Solution {
+public:
+    void collect(TreeNode* x, int d, vector<int>& row) {
+        if (!x) return;
+        if (d == 0) {
+            row.push_back(x->val);
+            return;
+        }
+        collect(x->left, d - 1, row);
+        collect(x->right, d - 1, row);
+    }
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        vector<vector<int>> ans;
+        for (int d = 0; ; ++d) {
+            vector<int> row;
+            collect(root, d, row);
+            if (row.empty()) return ans;
+            ans.push_back(move(row));
+        }
+    }
+};
+@把下一层排好队，处理完当前层再读
+读完 4 时已经知道下一个要等候的孩子是 6。把它放进队尾，把还未处理的 9 留在队首。这种先来的先取出的容器叫队列。C++ 中 front() 查看队首，pop() 删除它，push() 在尾部加入元素。
+每轮一开始，队列里恰好是一整层，按从左到右排列。记下此刻的大小 count，严格取出 count 个结点。每取一个先把它的左孩子、再把右孩子送到队尾。新孩子不会插到原有结点前面。
+根单独构成第一层。按上述规则处理完一层后，队列恰为按序排好的下一层，因此可以一直沿用这个规则，直至队列为空。
+#O(n)|O(w)|每个结点各入队、出队一次。w 为最大层宽。队列最多同时装两层的部分结点，总数不超过 2w。结果本身需 O(n) 空间，另计。
+class Solution {
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        vector<vector<int>> ans;
+        queue<TreeNode*> q;
+        if (root) q.push(root);
+        while (!q.empty()) {
+            int count = q.size();  // 冻结这一层的长度
+            ans.emplace_back();    // 新建一行
+            while (count--) {
+                TreeNode* x = q.front();
+                q.pop();
+                ans.back().push_back(x->val);
+                if (x->left) q.push(x->left);
+                if (x->right) q.push(x->right);
+            }
+        }
+        return ans;
+    }
+};
+!跟踪队首和队尾，左端先出队
+第一层|*8|count 是 1。取出 8，写入第一行，依次让 4 和 9 入队。
+锁定第二层|*4,*9|此时 count 是 2。取出 4，写下 4，把它的右孩子 6 排到队尾。
+剩余一个|*9,6|本轮还要取出 9。写下 9，再依次放入 7 和 10。此时第二行是 [4,9]。
+第三层|*6,*7,*10|重新读取 count = 3。三个结点都没有孩子，输出 [6,7,10] 后队列清空。
+?若把循环条件写成 i < q.size()，取结点和放孩子都会改变界限。例如第一轮读完根，队列大小变成 2，就可能把 4 也写进第一行。
+?空树应该得到一行空数组吗？|没有任何层，结果是 []。只有根存在时才把它放进队列。
+?如果树是一条单链，队列会增长吗？|每次取出一个，至多补进一个，最大队长为 1，额外空间是 O(1)。
+=TreeNode a(8),b(4),c(9),d(6),e(7),f(10);a.left=&b;a.right=&c;b.right=&d;c.left=&e;c.right=&f;assert((Solution().levelOrder(&a)==vector<vector<int>>{{8},{4,9},{6,7,10}}));assert(Solution().levelOrder(nullptr).empty());

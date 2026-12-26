@@ -1,0 +1,77 @@
+网格搜索、深度优先、现场恢复、剪枝
+在最多 6 × 6 的大小写字母网格里寻找长度 1～15 的单词。可以从任意一格起步，每步只能走到上下左右的相邻格，同一条路径不能重复使用格子。返回是否存在匹配路径。
+board = [ABC, BDE]，word = "ABDE" ⇒ true
+从左上角 A 出发，右边和下边都有 B。选下方的 B，再右移两步经过 D、E 就能完成。允许其他试探路径再次使用这些格子。
+*A|B|C~*B|*D|*E
+@为当前路径画一张使用记录表
+把问题缩小到“站在第 r 行第 c 列，能否从这里拼出 word[k] 开始的后缀”。越界、字母不符或当前路径已用这个格子，都立即失败。匹配最后一个字母就成功。
+否则先标记当前位置，再从四个方向试下一位。有一条成功就足够。退出当前调用时必须撤销标记，因为上一层换方向后，新路径可能还需要经过这里。外层遍历所有起点，因而不会漏掉合法路径。
+#O(mn·3^L)|O(mn + L)|网格有 mn 个起点，第一步最多四个方向，以后至少不能原路退回，所以每层最多三个有效分支，L 为单词长度。使用表占 mn 格，调用栈最多 L 层。
+class Solution {
+    vector<vector<int>> used;
+    bool go(vector<vector<char>>& b, string& w,
+            int r, int c, int k) {
+        if (r < 0 || r >= (int)b.size() ||
+            c < 0 || c >= (int)b[0].size()) return false;
+        if (used[r][c] || b[r][c] != w[k]) return false;
+        if (k + 1 == (int)w.size()) return true;
+        used[r][c] = 1;
+        bool ok = go(b,w,r+1,c,k+1) || go(b,w,r-1,c,k+1)
+               || go(b,w,r,c+1,k+1) || go(b,w,r,c-1,k+1);
+        used[r][c] = 0;  // 只限制当前路径
+        return ok;
+    }
+public:
+    bool exist(vector<vector<char>>& b, string w) {
+        int m = b.size(), n = b[0].size();
+        used.assign(m, vector<int>(n));
+        for (int r = 0; r < m; ++r)
+            for (int c = 0; c < n; ++c)
+                if (go(b, w, r, c, 0)) return true;
+        return false;
+    }
+};
+@临时覆盖格子，搜索前排除不可能的输入
+字母表中没有井号，可以把它当作“路径已用”的标志。下一层看到井号就通不过字符比较。返回前用 word[k] 写回原字符，连成功路径也要恢复，调用者看到的网格保持原状。
+再做两次便宜的判断。所需的某个字母比全图还多，必然无解。若末字母比首字母更少，就从结尾反着找，减少候选起点。上下左右可以双向走，把一条合法路径反转仍然合法，所以答案不变。
+#O(mn·3^L + L)|O(L)|计数及必要时反转只需 O(mn + L)，最坏分支数仍是指数级。固定字母表只占常数空间，单词副本和递归深度与 L 成正比，省去了使用表。
+class Solution {
+    bool go(vector<vector<char>>& b, string& w,
+            int r, int c, int k) {
+        if (r < 0 || r >= (int)b.size() ||
+            c < 0 || c >= (int)b[0].size() ||
+            b[r][c] != w[k]) return false;
+        if (k + 1 == (int)w.size()) return true;
+        b[r][c] = '#';
+        bool ok = go(b,w,r+1,c,k+1) || go(b,w,r-1,c,k+1)
+               || go(b,w,r,c+1,k+1) || go(b,w,r,c-1,k+1);
+        b[r][c] = w[k];  // 返回前恢复原网格
+        return ok;
+    }
+public:
+    bool exist(vector<vector<char>>& b, string w) {
+        int m = b.size(), n = b[0].size();
+        if ((int)w.size() > m * n) return false;
+        int freq[128]{}, need[128]{};
+        for (auto& row : b)
+            for (int x : row) ++freq[x];
+        for (int x : w)
+            if (++need[x] > freq[x]) return false;
+        if (freq[(int)w.front()] > freq[(int)w.back()])
+            reverse(w.begin(), w.end());
+        for (int r = 0; r < m; ++r)
+            for (int c = 0; c < n; ++c)
+                if (go(b, w, r, c, 0)) return true;
+        return false;
+    }
+};
+!让井号随递归进入和退出
+起点|*A,B,C~B,D,E|A 和 E 各出现一次，无需反转。检查左上角是否等于 w[0]。
+向下|#,B,C~*B,D,E|标记 A，向下找到 B。若下一步往上，就只能看到井号。
+向右|#,B,C~#,*D,E|下方越界，上方已用，向右找到 D。
+继续向右|#,B,C~#,#,*E|D 上面的 B 与 E 不同，右边的 E 匹配最后一位。
+返回|*A,B,C~*B,*D,*E|逐层恢复 D、B、A，返回 true。E 是终点，从未被改写。
+?仅按行、列和字符下标缓存失败结果不可靠。两条路径到达同一格时，已用格子可能不同，一条被挡住，另一条却能走通。
+?网格只有一行 AB，能拼 ABA 吗？|不能。最后一个 A 只能回到起点，会重复使用这个格子。
+?字母数量足够就一定成功吗？|不一定。网格 ABC 含 A 和 C，但两格不相邻，无法拼出 AC。
+=vector<vector<char>> b{{'A','B','C'},{'B','D','E'}};auto s=b;assert((Solution().exist(b,"ABDE") && b==s && !Solution().exist(b,"AA")));

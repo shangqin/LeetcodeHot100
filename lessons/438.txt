@@ -1,0 +1,55 @@
+定长窗口、字母频次、差分计数
+给两个非空小写英文字符串 s 和 p。找出 s 中所有能通过重排 p 得到的连续片段，返回它们的起始下标。允许重叠。
+s=abacba，p=abc ⇒ [1,2,3]
+目标长 3。aba 中有两个 a，缺少 c。其后的 bac、acb 和 cba 都各有一个 a、b、c。
+a|*b|*a|*c|b|a
+@每个候选串排序再比较
+重排无法改变长度，所以只需看与 p 等长的窗口。将 p 排序一次，各个候选也排序。两个串排序后相等，恰好说明每个字母出现的次数都相同。相邻窗口共享了大多数元素，反复排序浪费了这一信息。
+#O((n+1)m log(m+1))|O(m)|n、m 分别为两串长度。至多 n 个窗口，每次复制、排序和比较 m 项。临时串长 m，输出另计。
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        vector<int> ans;
+        sort(p.begin(),p.end());
+        int m=p.size(), n=s.size();
+        for (int i=0; i+m<=n; ++i) {
+            string w=s.substr(i,m);
+            sort(w.begin(),w.end());
+            if (w==p) ans.push_back(i);
+        }
+        return ans;
+    }
+};
+@只更新进出窗口的两枚字母
+用 26 格数组 d 表示窗口计数减去目标计数。空窗口时先减去 p 中的每个字母。右边加入一个字符就加一，窗口超长时移除最左字符再减一。全为零才是答案。
+为避免反复检查 26 格，用 bad 统计非零格数。修改某格前先扣除它原来的贡献，修改后加上新贡献。窗口长度达到 m 且 bad 为零时，以右端 r 倒推起点 r−m+1。命中后照常滑一格，重叠解不会漏。
+#O(n+m)|O(1)|预处理 m 个字符，每个输入字符至多进出各一次，计数变化只涉及一格。26 格大小固定，不计答案。
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        int d[26]{}, bad=0, m=p.size();
+        auto change=[&](char c,int delta) {
+            int& v=d[c-'a'];  // 引用原格子
+            bad-=(v!=0);
+            v+=delta;
+            bad+=(v!=0);
+        };
+        for (char c:p) change(c,-1);
+        vector<int> ans;
+        for (int r=0; r<(int)s.size(); ++r) {
+            change(s[r],1);
+            if (r>=m) change(s[r-m],-1);
+            if (r+1>=m && !bad) ans.push_back(r-m+1);
+        }
+        return ans;
+    }
+};
+!固定长度为 3，检查差值表
+起点 0|*a,*b,*a,c,b,a|a 多 1，c 少 1，bad 为 2。
+起点 1|a,*b,*a,*c,b,a|加入 c，移走 a。两处差值归零，记录 1。
+起点 2|a,b,*a,*c,*b,a|进出都是 b，净变化为零，记录 2。
+起点 3|a,b,a,*c,*b,*a|进出都是 a，记录 3。
+?不要只检查有哪些字母。aab 和 abb 字母集合相同，出现次数不同。
+?s 比 p 短会怎样？|长度条件不成立，不会记录任何位置。
+?s=aaaa，p=aa 呢？|长度为 2 的三个窗口都符合，返回 [0,1,2]。
+=assert((Solution().findAnagrams("abacba","abc")==vector<int>{1,2,3}));

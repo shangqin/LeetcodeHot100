@@ -1,0 +1,52 @@
+树形动态规划、后序遍历、负数处理、单链贡献
+在一棵有 1 到 3×10⁴ 个结点的二叉树中选择一条非空路径，返回沿途结点值的最大总和。可以从任意结点开始或结束，每一步沿一条父子边走，结点不能重复，单个值在 ±1000 以内。
+层序 [−8,2,6,null,null,4,5] ⇒ 15
+路径 4 → 6 → 5 共计 15，停在 6 的子树内。如果再把根接到 6 上，6 会连接三个方向，已经不能一笔走完而不重复结点。
+−8~2|*6~·|·|*4|*5
+@固定最高结点，分别挑两条向下的好路线
+任意路径都能找到一个离根最近的最高结点 x。路径从这里向下延伸时，左侧至多一支，右侧至多一支，也可以一侧都不要。若某侧最好的收益仍为负，选择不接它，贡献记为 0。
+用 down(x) 求从 x 开始向下走一条链的最大和。它包含 x，再选左右中较好的一边，或者在 x 停下。然后枚举最高结点，让两边各自贡献非负的 down，试着更新答案。
+#最坏 O(n²)|O(h)|n 个候选最高点都重新计算子树的单链。链状树累计访问 n + … + 1 次。两层递归同时只沿根到叶的一条链，占 O(h) 空间。
+class Solution {
+public:
+    int down(TreeNode* x) {
+        if (!x) return 0;
+        return x->val + max({0, down(x->left), down(x->right)});
+    }
+    int maxPathSum(TreeNode* x) {
+        if (!x) return INT_MIN;  // 空树不能作为最终路径
+        int here = x->val + max(0, down(x->left))
+                          + max(0, down(x->right));
+        return max({here, maxPathSum(x->left),
+                          maxPathSum(x->right)});
+    }
+};
+@一次后序，完整路径和单链分别记录
+down 已经走遍了一棵子树。让它顺手记录每个最高点的得分，就能省去枚举时的反复计算。访问 x 时，左右孩子给出的收益各自与 0 取最大，得到 l、r。
+用 x 的值加 l 和 r 更新全局 best。这是一条可以在当前子树内结束的完整路径。若要再接向父亲，就必须为父边留一个方向，因此向上返回 x 的值加 max(l,r)。
+这两条公式只在是否继续向父亲延伸上不同。每个最高点都被比较一次，任何合法路径都不会遗漏。初始化 best 为 INT_MIN，保证值全负时仍至少选一个结点。
+#O(n)|O(h)|每个结点只做一次合并和一次比较。共享的 best 只需一个整数，递归用树高 h 的栈。最坏绝对和不超过 3×10⁷。
+class Solution {
+public:
+    int gain(TreeNode* x, int& best) {
+        if (!x) return 0;
+        int l = max(0, gain(x->left, best));
+        int r = max(0, gain(x->right, best));
+        best = max(best, x->val + l + r);  // 双侧可用
+        return x->val + max(l, r);         // 只向上送单链
+    }
+    int maxPathSum(TreeNode* root) {
+        int best = INT_MIN;
+        gain(root, best);
+        return best;
+    }
+};
+!区分留在子树的答案和送给父亲的值
+处理叶子|2,*4,*5|叶子各自返回本身。此时 best 最大为 5。
+结点 6|*4,*6,*5|经过 6 的最高分是 4 + 6 + 5 = 15，写入 best。
+向上延伸|4,*6,*5|向根只能返回 6 + max(4,5) = 11，左边的 4 不能同时带上。
+根 −8|2,*−8,11|经过根的最高分是 2 − 8 + 11 = 5，最终仍取 15。
+?把 best 初值设为 0 等于允许空路径。只有一个 −3 时，正确结果是 −3。
+?若一个孩子为 −2，下面连着 9，要直接剪掉吗？|不能只看 −2。先算完整单链得到 7，仍能使父亲的路径更优。
+?二叉树直径也能按这个方式算吗？|可以保留双侧合并、单侧上传的结构。直径统计边数，左右高度直接相加，不再加结点值。
+=TreeNode a(-8),b(2),c(6),d(4),e(5);a.left=&b;a.right=&c;c.left=&d;c.right=&e;assert(Solution().maxPathSum(&a)==15);a.left=a.right=nullptr;assert(Solution().maxPathSum(&a)==-8);

@@ -1,0 +1,50 @@
+name: Build and deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Generate and validate 100 lessons
+        run: |
+          python3 build.py --pages
+          python3 scripts/check_site.py
+      - name: Compile and test 215 C++17 implementations
+        run: |
+          python3 check.py all
+          python3 scripts/test_two_sum.py
+          clang++ -std=c++17 -O2 tmp/test.cpp -o tmp/test
+          tmp/test
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: output
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

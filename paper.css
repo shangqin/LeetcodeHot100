@@ -1,0 +1,65 @@
+@page{size:A4;margin:0}
+@media print{
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+body{font:11pt/1.66 "PingFang SC","Microsoft YaHei",sans-serif;background:#fff;color:#20394a}
+.top,aside,.web,.tail,details,.ref .line button,.stage,.help{display:none!important}
+.shell{display:block;width:100%;padding:0;margin:0}
+.print{display:block}
+.sheet{width:210mm;height:296.8mm;position:relative;padding:13mm 16.5mm 12mm;break-after:page}
+.sheet:last-child{break-after:auto}
+.phead,.pfoot{display:flex;justify-content:space-between;align-items:center;font-size:9pt;color:var(--soft);gap:12px}
+.phead{padding-bottom:2.3mm;margin-bottom:5.5mm;border-bottom:1px solid #9cb4be}
+.pfoot{position:absolute;bottom:10mm;left:16.5mm;right:16.5mm;border-top:1px solid #9cb4be;padding-top:2mm}
+.phead b,.pfoot b{color:var(--green);font:600 9.5pt var(--mono)}
+.pfoot a{font-size:8.3pt}
+.content{display:flow-root;font-size:var(--fs,11pt);line-height:1.61}
+.content>:first-child{margin-top:0}
+.content>:last-child{margin-bottom:0}
+h1{font-size:2em;margin:0 0 .35em}
+.unit{display:none}
+.meta{margin-bottom:.8em;font-size:.91em}
+.meta em{font-size:.92em}
+h2{font-size:1.38em;margin:1.05em 0 .52em}
+h3{font-size:1.12em;margin:1em 0 .4em}
+p+p{margin-top:.5em}
+.example{margin:.85em 0;padding:.76em 1.05em;border-radius:7px}
+.example .io{font-size:1em}
+.example p,.note,.cost{font-size:.97em}
+.example .grid{margin:.65em auto}
+.val{font-size:.94em;padding:.18em .58em}
+.cells{gap:.4em}
+.grid{gap:.36em}
+.ref{margin:.85em 0;border-radius:7px}
+.line{font-size:.82em;padding:.4em 1.25em}
+pre{font-size:.904em;line-height:1.43;padding:.85em 1.1em;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}
+.cost,.note{margin:.86em 0;padding:.62em 1em}
+.sizes b{font-size:1em}
+.sizes{display:flex}
+.walk{border:1px solid var(--line);border-radius:6px}
+.walkstep{display:grid;grid-template-columns:29% 1fr;gap:.75em;align-items:center;padding:.72em .95em}
+.walkstep+.walkstep{border-top:1px solid var(--line)}
+.walkstep strong{font-size:.96em;color:var(--green)}
+.walkstep p{font-size:.94em;margin-top:.28em}
+.walkstep .grid{margin-top:.35em}
+.walkstep .cells{justify-content:flex-start}
+.walkstep .matrix .cells{margin-left:0}
+.walkstep .val{font-size:.87em;padding:.1em .48em}
+table{font-size:.92em;margin:.7em 0}
+td,th{padding:.5em .72em}
+.quiz{font-size:.97em}
+.quiz p{margin:.42em 0}
+.solution{border-top:1px dashed #97b5bd;margin-top:1em;padding-top:.45em;font-size:.94em}
+.solution b{color:var(--green)}
+.lines{position:absolute;left:16.5mm;right:16.5mm;bottom:22mm;font-size:9pt;color:var(--soft);background:repeating-linear-gradient(transparent,transparent calc(8mm - 1px),#d9e5e9 calc(8mm - 1px),#d9e5e9 8mm)}
+.booktitle{font-size:38pt;letter-spacing:-1px;margin:5mm 0}
+.coverart{display:block;margin:12mm auto;width:100%;height:83mm}
+.coverlist{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm;margin-top:6mm}
+.coverlist a{padding:1.6mm 0;border-bottom:1px solid var(--line);font-size:10.5pt}
+.coverlist b{color:var(--green);font-family:var(--mono);margin-right:3mm}
+.tocrow{display:grid;grid-template-columns:14mm 1fr 39mm 15mm 10mm;align-items:center;font-size:10pt;height:9.6mm;gap:1mm;border-bottom:1px solid var(--line)}
+.tocrow b{font:600 9.5pt var(--mono);color:var(--green)}
+.tocrow small{font-size:8.8pt;color:var(--soft)}
+.tocrow b:last-child{text-align:right}
+.tocrow em{background:none;padding:0;font-size:9pt}
+.tocrow.first{border-top:1px solid #669993;background:#f3f8f7}
+}

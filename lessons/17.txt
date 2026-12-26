@@ -1,0 +1,62 @@
+笛卡尔积、分层枚举、回溯、输出规模
+输入由 2 到 9 组成的 1～4 位数字串。按电话键盘映射，每位独立选一个字母，按原顺序拼接。返回所有可能的字符串，结果顺序不限。2～9 依次对应 abc、def、ghi、jkl、mno、pqrs、tuv、wxyz。
+digits = "27" ⇒ [ap, aq, ar, as, bp, bq, br, bs, cp, cq, cr, cs]
+第一位选 a 后，第二位仍有 p、q、r、s 四种选择。把 a 换成 b 或 c，也各有四种，所以一共有 3 × 4 = 12 个答案。图中选中的是 aq。
+*a|b|c~p|*q|r|s
+@先完成一位，再给所有前缀加一位
+从一张空白纸条开始。遇到 2，就复制成三张，分别写上 a、b、c。接着给每张纸条各复制四份，尾部分别写上 7 能代表的字母。两重循环恰好表达了“对每个旧前缀，试遍这位的所有字母”。
+初始列表里要有一个空串，否则第一次循环没有前缀可扩展。每轮准备一个新列表，写完再交换。每个新串去掉最后一个字母都能唯一还原前缀，因而没有遗漏或重复。
+#O(nK)|O(nK)|n 是位数，K 是每位选项数的乘积。第 i 层每个串复制 i 个字符，串数逐层至少翻三倍，合计由末层的 nK 主导。最后扩展时旧列表仍保存约 K/3 或 K/4 个前缀，另有输出 O(nK)。
+class Solution {
+public:
+    vector<string> letterCombinations(string digits) {
+        vector<string> key{"", "", "abc", "def", "ghi",
+                           "jkl", "mno", "pqrs", "tuv", "wxyz"};
+        vector<string> cur{""};
+        for (char d : digits) {
+            vector<string> next;
+            for (const auto& prefix : cur)
+                for (char c : key[d - '0'])
+                    next.push_back(prefix + c);
+            cur.swap(next);  // 新的一层成为当前层
+        }
+        return cur;
+    }
+};
+@用一张纸条走到底，回来只改一个位置
+上一种方法同时保存了整层前缀。其实产生 aq 时，已经不需要保留 ap 的中间过程。分配一个长 n 的 path，第 i 层负责填写 path[i]。选好字母就进入下一层，到底后把整串复制进结果。
+递归返回时，先前选好的前 i 位仍然正确。下一次循环直接覆盖第 i 位，下层也会重写后面的所有字符，这就是本题的回溯。若改成向字符串尾部追加字符，返回后就需要弹出刚加的字符。
+#O(nK)|O(n)|搜索树每个内部结点至少有三个孩子，结点总数 O(K)。复制 K 个长度 n 的答案花 O(nK)，这也是输出本身的下限。除输出外只需一条长度 n 的路径和 n 层调用栈。
+class Solution {
+    vector<string> key{"", "", "abc", "def", "ghi",
+                       "jkl", "mno", "pqrs", "tuv", "wxyz"};
+    void dfs(const string& d, int i, string& path,
+             vector<string>& ans) {
+        if (i == (int)d.size()) {
+            ans.push_back(path);  // 保存独立副本
+            return;
+        }
+        for (char c : key[d[i] - '0']) {
+            path[i] = c;
+            dfs(d, i + 1, path, ans);
+        }
+    }
+public:
+    vector<string> letterCombinations(string digits) {
+        vector<string> ans;
+        string path(digits.size(), ' ');
+        dfs(digits, 0, path, ans);
+        return ans;
+    }
+};
+!沿第一条分支走到底，再回到分叉口
+起点|·,·|i = 0，读取数字字符 '2'，减去 '0' 得到键盘表的下标 2。
+选第一位|*a,·|写下 a，递归到 i = 1，枚举 7 的四个字母。
+首次到底|a,*p|i = 2，复制 ap。返回上一层，第一位不动。
+覆盖末位|a,*q|写入 q 得到 aq，再写 r、s 得到 ar、as。结果里的 ap 不受影响。
+切换首位|*b,p|以 a 开头的四项都结束了。第一层换成 b，第二层重新从 p 开始。
+结束|c,*s|完成 b 和 c 的分支，cs 是第 12 个答案。
+?字符 '7' 与整数 7 的编码不同。直接用 key[d[i]] 会越界。通过 d[i] - '0' 把数字字符转换为数组下标。
+?数字 77 会产生重复答案吗？|不会。两位各有四个选择，共 16 个串。pp 合法，pq 与 qp 也不同，因为位置有顺序。
+?若只需要答案个数，还值得搜索吗？|把各位的选项数相乘即可。时间 O(n)，额外空间 O(1)，不必构造任何字符串。
+=auto a=Solution().letterCombinations("27"); assert((a.size()==12 && a[1]=="aq" && a.back()=="cs"));

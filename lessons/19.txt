@@ -1,0 +1,51 @@
+单链表、固定间距、虚拟头结点
+长度为 L 的单链表中，删除从尾部数第 n 个结点，返回新的头指针。尾结点是倒数第 1 个。保证 1 ≤ n ≤ L ≤ 30。
+链表 6→2→9→5，n=2 ⇒ 6→2→5
+从右数，5 是第一个，9 是第二个。删除 9 需要把 2 的 next 改为 5，所以真正要寻找的是目标前面的 2。
+6|2|*9|5
+@先数长度，再走到待删结点的前驱
+让第一个真实结点的位置编号为 1，在头前放编号 0 的虚拟结点 dummy。倒数第 n 个的正向位置为 L−n+1，前驱的位置为 L−n。从 dummy 出发正好走 L−n 步即可。
+若 n=L，前驱恰好是 dummy，改掉它的 next 就能换头。这里删除指的是让结点退出这条链，代码不假定结点由当前函数分配或负责释放。
+#O(L)|O(1)|第一遍读取 L 个结点，第二遍再走 L−n 步。只有长度、指针和一个临时虚拟结点。
+class Solution {
+public:
+    ListNode* removeNthFromEnd(ListNode* head, int n) {
+        int len = 0;
+        for (auto p = head; p; p = p->next) ++len;
+        ListNode dummy(0);
+        dummy.next = head;
+        auto prev = &dummy;
+        for (int i = 0; i < len-n; ++i)
+            prev = prev->next;
+        prev->next = prev->next->next; // 跳过目标
+        return dummy.next;
+    }
+};
+@把倒数位置变成两根指针之间的距离
+想让快指针到达尾结点 L 时，慢指针正好停在 L−n。这意味着快指针必须始终领先 n 步。两人从 dummy 出发，先单独移动 fast 共 n 步，再同步移动。每轮两人的位置都加一，间距保持不变。
+循环条件看 fast->next，保证 fast 停在尾结点而非空指针。此时 slow 就是要改动的前驱。这个改进减少了重新从表头出发的需要，指针移动总数与前一种写法相近。
+#O(L)|O(1)|快指针先走 n 步，再同步走 L−n 步，总计走完整条链一次。慢指针无需保存路径，额外空间不随 L 增加。
+class Solution {
+public:
+    ListNode* removeNthFromEnd(ListNode* head, int n) {
+        ListNode dummy(0);
+        dummy.next = head;
+        auto fast = &dummy, slow = &dummy;
+        for (int i = 0; i < n; ++i) fast = fast->next;
+        while (fast->next) {
+            fast = fast->next;
+            slow = slow->next;
+        }
+        slow->next = slow->next->next;
+        return dummy.next;
+    }
+};
+!突出两指针，中间始终隔着两条边
+先走两步|*虚头,6,*2,9,5|slow 在虚头，fast 在第二个真实结点 2。
+同步一次|虚头,*6,2,*9,5|slow 到 6，fast 到 9，还可以继续。
+同步两次|虚头,6,*2,9,*5|fast 已到尾部，slow 停在 2，它的后继 9 就是目标。
+重接指针|虚头,6,*2,→,*5|让 2 指向 9 的后继 5，从虚头后读出 6→2→5。
+?如果先领先 n 步，又用 while(fast) 走到空，慢指针会多走一步，落到目标本身。领先步数和循环停止条件必须一起推导。
+?删除只有一个结点的链表会怎样？|快指针移动一步就到尾，慢指针留在虚头。跳过唯一结点之后 dummy.next 为空。
+?删除尾结点时 slow->next->next 为空，能赋值吗？|可以。保证存在的 slow->next 是最后一个真实结点，读它的 next 得到空地址，赋给前驱后前驱就成为新尾。
+=ListNode a(6),b(2),c(9),d(5);a.next=&b;b.next=&c;c.next=&d;assert(Solution().removeNthFromEnd(&a,2)==&a);assert(b.next==&d);assert(!Solution().removeNthFromEnd(&d,1));

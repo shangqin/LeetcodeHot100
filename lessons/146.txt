@@ -1,0 +1,77 @@
+哈希表、双向链表、迭代器、缓存淘汰
+设计容量为 C 的 LRUCache，1 ≤ C ≤ 3000。get(key) 命中则返回值并把它标为最近使用，未命中返回 −1。put(key,value) 写入或更新并标为最近使用；若超出容量，淘汰最久没用的键。两种操作都要求平均常数时间。
+容量 2，写入 (1,10)、(2,20)，读取 1，再写入 (3,30) ⇒ 读取 1 得 10，随后读取 2 得 −1
+读 1 这一步改变了顺序。虽然最早写入的是 1，但刚刚访问过它，插入 3 时应该淘汰 2。下图每行左端表示最近使用。
+2|1~*1|2~*3|1
+@先用一条双向链表维护新旧顺序
+用 list 存储若干对键和值，表头放最新，表尾放最旧。每次从头查找，命中就把那一项移到前面。写入已有键时先删旧项，再把新项放到头部。若太长，删除最后一项。
+双向链表很擅长移动已经找到的结点，splice 可以把同一条链里的一个结点换到指定位置，不复制里面的数据。瓶颈是只给一个键，仍然要逐个寻找位置。
+#get 和 put 最坏 O(C)|O(C)|容量 C 决定链表最大长度。搜索可能扫完整条链，找到位置后移动或删除结点只要 O(1)。每项保存一个键值对和前后连接。
+class LRUCache {
+    int cap;
+    list<pair<int,int>> q;
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        for (auto p = q.begin(); p != q.end(); ++p) {
+            if (p->first == key) {
+                q.splice(q.begin(), q, p);
+                return p->second;
+            }
+        }
+        return -1;
+    }
+    void put(int key, int value) {
+        for (auto p = q.begin(); p != q.end(); ++p) {
+            if (p->first == key) {
+                q.erase(p);
+                break;
+            }
+        }
+        q.push_front({key, value});
+        if ((int)q.size() > cap) q.pop_back();
+    }
+};
+@让哈希表直接指到链表结点
+增加一个哈希表 pos，把每个键映射到对应的 list 迭代器。迭代器就像能定位到某枚结点的书签。命中后使用 splice 移到表头，书签仍指向原结点，所以无需重建映射。写入已有键时在原处改值，再移动到头部。
+新键先在表头创建结点，再登记它的位置。若超出容量，表尾一定是最久没用的项。从它的 first 取出键，先从 pos 删除记录，再删除结点。这样每个缓存项恰有一条有效的定位记录，链表从头到尾始终按访问时间从近到远排列。
+#get 和 put 平均 O(1)，最坏 O(C)|O(C)|每次固定次数的哈希操作与常数次链表操作。极端哈希冲突可退化到扫描 C 项。链表和索引各保存至多 C 个常驻条目，插入期间临时多一个。
+class LRUCache {
+    using Items = list<pair<int,int>>;
+    Items q;
+    unordered_map<int, Items::iterator> pos;
+    int cap;
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        auto it = pos.find(key);
+        if (it == pos.end()) return -1;
+        auto p = it->second;
+        q.splice(q.begin(), q, p); // 移到最新位置
+        return p->second;
+    }
+    void put(int key, int value) {
+        auto it = pos.find(key);
+        if (it != pos.end()) {
+            it->second->second = value;
+            q.splice(q.begin(), q, it->second);
+            return;
+        }
+        q.push_front({key, value});
+        pos[key] = q.begin();
+        if ((int)q.size() > cap) {
+            pos.erase(q.back().first); // 先移除书签
+            q.pop_back();
+        }
+    }
+};
+!左新右旧，方格写键及对应值
+写 1|*1→10|创建结点并登记键 1 的位置。
+写 2|*2→20,1→10|2 放在表头。容量已满，但还没有超过。
+读 1|*1→10,2→20|pos 找到原来在表尾的 1，把这一枚结点移到最前，返回 10。
+写 3|*3→30,1→10,2→20|先把新结点放到最前，暂时出现 3 项。最右侧的 2 最久未访问。
+淘汰后读 2|3→30,1→10|从两个容器中同步删除 2。此后读 2 得到 −1，失败查询不改变顺序。
+?若只在链表中弹出表尾，哈希表还留着已经失效的迭代器。下一次 get 可能访问已释放的结点。移动采用 splice，而真正淘汰时必须同步删除哈希表中的键。
+?容量为 2，先写 1、2，再更新 1，最后写 3，谁离开？|更新也算访问，1 变成最新。写 3 时最旧的 2 离开。更新本身不会增加结点数。
+?表达式 it->second->second 两次取的是什么？|第一次从哈希表的一对键和值中取链表迭代器，第二次沿它找到链表结点，再从键值对中取真正的缓存值。
+=LRUCache c(2);c.put(1,10);c.put(2,20);assert(c.get(1)==10);c.put(3,30);assert(c.get(2)==-1);c.put(1,100);assert(c.get(1)==100&&c.get(3)==30);

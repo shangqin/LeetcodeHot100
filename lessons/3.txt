@@ -1,0 +1,50 @@
+连续子串、滑动窗口、最近位置
+给一个由英文字母、数字、符号和空格构成的字符串。返回不含重复字符的最长连续片段长度。空串返回 0。
+s=abbae ⇒ 3
+末尾的 bae 连续且无重复。不能跳过中间的字符任意拼接。两个 b 迫使左边界移动，而第二个 a 不应令它退回。
+a|b|*b|*a|*e
+@从每个起点扩展到第一次重复
+固定左端，用布尔表记录本轮出现过的字符。从左到右加入字符，一旦遇到重复，再长的片段也包含这一对重复，所以可以停止该轮。所有起点都试过，最长答案不会遗漏。
+#O(n·min(n,C)+nC)|O(C)|C 为字符表大小。每轮清空 C 格，并至多检查 C+1 个字符。常用宽松估计为 O(n²+nC)。本题字节表固定 256，额外空间为常数。
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        int n=s.size(), best=0;
+        for (int l=0; l<n; ++l) {
+            bool used[256]{};
+            for (int r=l; r<n; ++r) {
+                unsigned char c=s[r];
+                if (used[c]) break;
+                used[c]=true;
+                best=max(best,r-l+1);
+            }
+        }
+        return best;
+    }
+};
+@记录上次位置，让左端直接跳过冲突
+窗口 [l,r] 是一段连续下标。右端每次前进一格，旧窗口本来没有重复，因此唯一可能冲突的是新字符。若它上次出现在 p，想保留新字符就必须让左端至少到 p+1。
+上次出现也可能早已离开窗口。于是 l 取旧边界与 p+1 的较大值，不能倒退。这样只删掉必要的部分，保留下来的是以 r 结尾的最长合法子串。记录所有右端对应的最大长度即可。
+#O(n+C)|O(C)|表初始化一次，每个右端只查写一次。字符集固定时为 O(n) 时间与 O(1) 辅助空间，不计题目按值传入的字符串。
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        int next[256]{}, l=0, best=0;
+        for (int r=0; r<(int)s.size(); ++r) {
+            unsigned char c=s[r];
+            l=max(l,next[c]);  // 上次下标加一，未见为 0
+            next[c]=r+1;
+            best=max(best,r-l+1);
+        }
+        return best;
+    }
+};
+!窗口只向右移动
+读 a、b|*a,*b,b,a,e|前两项不同，窗口 [0,1]，长度 2。
+读 b|a,b,*b,a,e|旧 b 在下标 1，l 跳到 2。
+读 a|a,b,*b,*a,e|旧 a 在 0，早已出窗。max(2,1)=2，左端不退。
+读 e|a,b,*b,*a,*e|没有冲突，长度 4−2+1=3。
+?若先更新最近位置再计算左端，相当于每次都与自己冲突。先读取旧值，处理完再覆盖。
+?全是同一个字符呢？|每轮左端都跟到当前右端，非空时答案为 1。
+?为什么不能直接清空窗口？|在 abca 遇到第二个 a 时，bc 仍可保留，清空会丢掉可用前缀。
+=assert(Solution().lengthOfLongestSubstring("abbae")==3);

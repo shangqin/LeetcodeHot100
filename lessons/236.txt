@@ -1,0 +1,55 @@
+公共祖先、父指针、递归分治、结点身份
+给一棵 2 到 10⁵ 个结点的普通二叉树，以及树中不同的两个结点 p 和 q。返回同时包含两者的最深子树的根指针。结点也是自己的祖先，树中值互不相同。
+层序 [6,2,8,1,4,null,9]，p = 1，q = 4 ⇒ 结点 2
+从 1 和 4 向上都可以到达 2、6，其中 2 离两者更近。图中两个目标位于 2 的不同分支，返回的是原树中的 2。
+6~*2|8~*1|*4|·|9
+@分别走到两个目标，对比从根出发的路线
+记录根到 p 的路径，再记录根到 q 的路径。两条路线从根出发，一旦分开就不可能重新汇合，否则某个结点会有两个父亲。因此最后一个共同位置就是最近公共祖先。
+用一个数组记当前路线。进入结点时追加它，若找到了目标就直接成功返回，让沿途结点保留。左右两棵子树都没找到，才弹出当前结点回到上一层。这是回溯时恢复现场的基本写法。
+#O(n)|O(h)|两次搜索各至多走 n 个结点，比较公共前缀花 O(h)。两条路径和递归栈长度不超过树高 h。极深单链须注意系统栈限制。
+class Solution {
+public:
+    bool path(TreeNode* x, TreeNode* t, vector<TreeNode*>& a) {
+        if (!x) return false;
+        a.push_back(x);
+        if (x == t || path(x->left, t, a) ||
+            path(x->right, t, a)) return true;
+        a.pop_back();  // 此路不通
+        return false;
+    }
+    TreeNode* lowestCommonAncestor(TreeNode* root,
+                                   TreeNode* p, TreeNode* q) {
+        vector<TreeNode*> a, b;
+        path(root, p, a);
+        path(root, q, b);
+        int i = 0;
+        while (i < (int)min(a.size(), b.size()) && a[i] == b[i])
+            ++i;
+        return a[i - 1];
+    }
+};
+@一次搜索，两边都给出线索时就在这里汇合
+让一棵子树回报三种结果。一个目标都没有就返回空；只有一个就返回它；两个都有就返回它们的最近公共祖先。每种结果都只需一个指针。
+若自己就是 p 或 q，立刻返回自己。另一个目标若在自己下面，自己就是最近公共祖先；若在外面，自己就是该子树唯一的目标。两种情形的返回值相同。
+否则分别询问左右孩子。两边都非空意味着各有一个目标，只有当前结点能最先覆盖两侧。仅一边非空，直接向上传递这边的结果即可。输入保证两个目标都存在，根收到的最终结果一定是公共祖先。
+#O(n)|O(h)|省去两份路线和第二轮查找。每个结点最多访问一次，每层保留两个返回指针，栈深 O(h)。平衡树上为 O(log n)，链上可达 O(n)。
+class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* x,
+                                   TreeNode* p, TreeNode* q) {
+        if (!x || x == p || x == q) return x;
+        auto a = lowestCommonAncestor(x->left, p, q);
+        auto b = lowestCommonAncestor(x->right, p, q);
+        if (a && b) return x;  // 两个方向分别找到目标
+        return a ? a : b;
+    }
+};
+!追踪孩子传回的指针
+命中两个目标|*1,*4|结点 1 和 4 各自返回自己。它们都不必继续搜索。
+左侧汇合|*2~1,4|结点 2 的左右指针结果都非空，返回 2。此后向上只传这一个候选。
+右侧为空|8,9,空|以 8 为根的子树没有目标，两侧递归结果都为空，向根返回空。
+根接收|6~*2,空|根 6 只收到左侧的结果，原样转交结点 2。
+?若数据不保证两个目标都在树中，只找到 p 时仍会返回 p。要处理这种变体，应另外记录找到的目标数，不能直接复用提前返回规则。
+?若把目标改成 2 和 4，答案是什么？|2 本身也是祖先。遇到 2 直接返回它，根的另一侧没有目标，最终仍是 2。
+?能否用目标值大小直接选左边或右边？|不能。普通二叉树没有大小顺序。单链特别深时，可改用显式栈记录父指针，沿两条祖先链找交点。
+=TreeNode a(6),b(2),c(8),d(1),e(4),f(9);a.left=&b;a.right=&c;b.left=&d;b.right=&e;c.right=&f;assert(Solution().lowestCommonAncestor(&a,&d,&e)==&b);assert(Solution().lowestCommonAncestor(&a,&b,&e)==&b);

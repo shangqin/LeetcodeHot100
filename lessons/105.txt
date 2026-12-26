@@ -1,0 +1,61 @@
+前序遍历、中序遍历、分治、下标映射
+给出同一棵二叉树的前序和中序两个数组。保证遍历合法、值没有重复，长度为 1 到 3000。构造对应的树并返回根结点。前序先根后左右，中序先左再根再右。
+前序 [6,2,4,9]，中序 [2,4,6,9] ⇒ 层序 [6,2,9,null,4]
+前序首项 6 一定是根。它在中序中的左边有 2、4，右边有 9。左边再取前序的 2 为根，中序中的 4 在 2 右边，因此 4 是 2 的右孩子。
+*6~2|9~·|4
+@用前序取根，在中序区间内找切口
+把当前子树的中序范围写成 [l, r)，包括 l，不包括 r，所以 l == r 表示空树。另用一个下标 p 指向前序中还没用的第一个值。取出这个值作为根，再在中序里从 l 开始找它的位置 k。
+中序的 [l, k) 全属于左子树，[k+1, r) 全属于右子树。因为前序中根的后面紧跟完整的左子树，先递归造左边，再造右边，就能让 p 自然走到正确的位置。空区间不会消耗任何前序值。
+值不重复保证切口唯一。麻烦只在于每层都重新搜索切口。若每个根都在中序区间的末尾，就会一次次扫描几乎相同的前缀。
+#最坏 O(n²)|O(h)|左链上寻找切口的比较次数为 n + (n−1) + … + 1。只传下标，没有复制数组。递归用 O(h) 栈，输出的 n 个树结点另计。
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& pre, vector<int>& in) {
+        int p = 0;
+        function<TreeNode*(int,int)> build =
+            [&](int l, int r) -> TreeNode* {
+                if (l == r) return nullptr;
+                int v = pre[p++];
+                int k = l;
+                while (in[k] != v) ++k;
+                auto x = new TreeNode(v);
+                x->left = build(l, k);
+                x->right = build(k + 1, r);
+                return x;
+            };
+        return build(0, in.size());
+    }
+};
+@先记下每个值在中序中的位置
+每个数在中序中只出现一次，位置和递归进入哪个区间无关。先做一张从值到下标的哈希表 pos。以后拿到前序的根 v，就能直接读取 pos.at(v) 来划分区间。
+代码中的 [&] 表示函数体能读写外部变量，特别是所有递归共享同一个 p。调用 build(l,r) 时它指向该子树前序的开头，返回时正好推进 r−l 个位置。这可以从根消耗 1 项、两个子区间共消耗 r−l−1 项得到。
+每个结点只需一次查表。若希望避免哈希碰撞，还可利用本题值域 −3000 到 3000，以 v + 3000 为数组下标直接记录位置。
+#平均 O(n)，最坏 O(n²)|O(n)|预处理 n 个位置，再做 n 次查询，哈希操作平均为常数，极端冲突时可能线性。表占 O(n)，递归栈 O(h)，输出树另计。
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& pre, vector<int>& in) {
+        unordered_map<int,int> pos;
+        for (int i = 0; i < (int)in.size(); ++i) pos[in[i]] = i;
+        int p = 0;
+        function<TreeNode*(int,int)> build =
+            [&](int l, int r) -> TreeNode* {
+                if (l == r) return nullptr;
+                int v = pre[p++];  // 根只取一次
+                int k = pos.at(v);
+                auto x = new TreeNode(v);
+                x->left = build(l, k);
+                x->right = build(k + 1, r);
+                return x;
+            };
+        return build(0, in.size());
+    }
+};
+!在中序数组上标出每次取到的根
+整树|2,4,*6,9|处理 [0,4)，前序取 6，k = 2。拆为 [0,2) 与 [3,4)，p 变成 1。
+造左树|*2,4|取 2，k = 0。左区间 [0,0) 为空，右区间 [1,2) 有一个位置。
+左树的右边|*4|取 4，左右均空。左树全部建好，前序指针 p 已走到 3。
+回到根右边|*9|处理 [3,4)，最后取 9 为叶子。前序的四项全部消耗完毕。
+?不要把两个递归调用写成构造函数的两个实参来依赖求值顺序。共享 p 时必须明确先建左树，再建右树。
+?中序切口在最左端说明什么？|左区间为空，根没有左孩子。右边仍可能有很多结点。
+?如果值允许重复，哪里先出问题？|一个值可能对应多个切口。例如两次遍历都是 [1,1]，第二个 1 放左边或右边都能产生这些序列。
+=vector<int> p{6,2,4,9},i{2,4,6,9};auto t=Solution().buildTree(p,i);assert(t->val==6&&t->left->val==2&&!t->left->left&&t->left->right->val==4&&t->right->val==9);delete t->left->right;delete t->left;delete t->right;delete t;

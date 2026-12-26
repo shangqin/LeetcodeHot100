@@ -1,0 +1,52 @@
+哈希表、排序、字符计数
+把一批只含小写英文字母的字符串分组。同组内任意两个串都可通过重排字符互相得到。保留重复项和空串，组内和组间顺序均不限。
+[tea, tan, eat, ant, bee] ⇒ [[tea,eat],[tan,ant],[bee]]
+tea 和 eat 各有一个 a、e、t。tan 和 ant 的字母种类完全相同，bee 中的 e 却出现了两次。
+*tea|tan|*eat|ant|bee
+@按排序后的字符串归档
+与其把一个新单词和已有单词逐一比较，不如给每个单词算出唯一的分组标识。把字母排好序，顺序差异就消失了。tea 和 eat 都变成 aet。若两个排序结果相同，每个字母的个数必相同；反过来也成立。
+用标识作哈希表的键，值是一组原单词。方括号第一次访问新键时会建立空列表。只排序副本，否则会丢掉组内原本的拼写。
+#平均 O(nk log(k+1)+n)|O(n(k+1))|n 为单词数，k 为最长长度。每个串排序后还要线性计算哈希。表保存字符串和键，空串也占一个对象。哈希严重冲突会增大比较开销。
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& words) {
+        unordered_map<string, vector<string>> groups;
+        for (auto& w : words) {
+            string key = w;
+            sort(key.begin(), key.end());
+            groups[key].push_back(w);
+        }
+        vector<vector<string>> ans;
+        for (auto& g : groups) ans.push_back(move(g.second));
+        return ans;
+    }
+};
+@用 26 个计数直接表示一组
+排序做了多余的比较。字母只有 26 种，给每个字母一个固定位置。遇到 c 就将第 c−'a' 格加一。两个计数向量完全一致，当且仅当它们可以互相重排。
+本题每个串至多 100 个字符，单个计数可以装进一个 char。用长度恰为 26 的 string 当作二进制键，内部的零字节也参加比较。表只保存组号，单词直接放入答案，避免暂存整组。
+#平均 O(S+26n)|O(26g)|S 是全部字符数，g 是组数。读完 S 个字符，另为每个串初始化并哈希 26 格。表保存 g 个定长键和组号，不计输出。极端冲突可使查表总计 O(26n²)。
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& words) {
+        unordered_map<string, int> id;
+        vector<vector<string>> ans;
+        for (auto& w : words) {
+            string key(26, 0);
+            for (char c : w) ++key[c - 'a'];
+            auto [it, fresh] = id.emplace(key, ans.size());
+            if (fresh) ans.emplace_back();  // 新分组
+            ans[it->second].push_back(w);
+        }
+        return ans;
+    }
+};
+!只画出非零计数，按首次出现分组
+tea|*a×1,e×1,t×1|第一次看见这一组计数，建立组 0。
+tan|a×1,*n×1,t×1|n 换掉了 e，建立组 1。
+eat|a×1,e×1,*t×1|虽先读 e，计数结束后仍命中组 0。
+ant|*a×1,n×1,t×1|命中组 1，加入原串 ant。
+bee|b×1,*e×2|建立组 2。计数 2 也属于键的一部分。
+?只保存字母集合会把 aab 和 abb 分到一组。若改用十进制拼接计数，要加分隔符以区分 1、11 和 11、1。
+?两个空串放在哪？|二者的 26 个计数全为零，放入同一个组，保留两项。
+?若单词可以非常长呢？|单字节可能溢出，改用整型计数并用分隔符编码，或直接用排序键。
+=vector<string>a{"tea","tan","eat","ant","bee"};auto r=Solution().groupAnagrams(a);assert(r.size()==3&&r[0].size()+r[1].size()+r[2].size()==5);

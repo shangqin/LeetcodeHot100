@@ -1,0 +1,65 @@
+排序、贪心插入、树状数组、顺序统计
+打乱的每个人用 [h,k] 表示。h 是身高，k 是队列中排在自己前面且身高至少为 h 的人数。给定最多 2000 人，保证能重建，返回符合所有人要求的队列。
+[[6,2],[5,2],[7,0],[6,0]] ⇒ [[6,0],[7,0],[5,2],[6,2]]
+末尾的 [6,2] 前面有 6、7、5，其中 6 和 7 都计入 k，但 5 不计。要注意相同身高也算在内。
+6|7|5|6
+@从高到矮插队，让下标恰好等于 k
+先按身高降序，相同身高按 k 升序。插入一个人时，已经排好的人全部不矮于他。他想看见 k 个人，就直接放到从 0 开始的下标 k。原来在这个位置及以后的所有人右移一位。
+后来的矮个子不会计入高个子的 k。等高的人会互相计入，但后来的同高者 k 更大，会排到之前同高者之后。同高者的 k 不会相同，因为靠后的至少还要多看到前面那个人。因此已满足的条件不会被破坏。
+#O(n²)|O(n) 含结果|排序 O(n log n)。vector 中间插入要搬动后面的元素，最坏总共搬动 O(n²) 个二元组。若不计输出，常见排序实现另用 O(log n) 栈。
+class Solution {
+public:
+    vector<vector<int>> reconstructQueue(vector<vector<int>>& a) {
+        sort(a.begin(), a.end(), [](const auto& u, const auto& v) {
+            if (u[0] != v[0]) return u[0] > v[0];
+            return u[1] < v[1];
+        });
+        vector<vector<int>> ans;
+        for (auto& p : a)
+            ans.insert(ans.begin() + p[1], p);
+        return ans;
+    }
+};
+@反过来从矮到高，在空位中选排名
+瓶颈是移动后面的人。先排矮个子时，已经坐下的矮个子可以忽略，空位将来都给更高或同高的人。所以每个人应占剩余空位中第 k+1 个，在自己前面恰好留下 k 个空位。
+同高者这次要按 k 降序。先放 k 大的人，再放 k 小的人，后者一定坐到前者左边，之前坐好的同高者就不会干扰当前计数。这样每个人只写入一次。
+把每个空位记为 1、有人记为 0。用树状数组维护分段空位数。下标从 1 起，bit[i] 管理以 i 结尾的 i & -i 个位置，初始全空，所以直接填入段长。占位后沿 i += i & -i 更新所有包含它的段。
+找第 rank 个空位时从大步到小步试探。pos 表示已经跳过的位置，bit[pos+step] 是下一整段的空位数。若这一段不够 rank 个，就跳过并扣去它的数量，否则缩小步长往这段里面找。最终 pos+1 就是目标位置。
+#O(n log n)|O(n)|排序 O(n log n)，每人按二进制位找位置和更新各需 O(log n)。树状数组用 n+1 格，结果另计。
+class Solution {
+public:
+    vector<vector<int>> reconstructQueue(vector<vector<int>>& a) {
+        sort(a.begin(), a.end(), [](const auto& u, const auto& v) {
+            if (u[0] != v[0]) return u[0] < v[0];
+            return u[1] > v[1];
+        });
+        int n = a.size(), top = 1;
+        while (top * 2 <= n) top *= 2;
+        vector<int> bit(n + 1);
+        for (int i = 1; i <= n; ++i) bit[i] = i & -i;
+        vector<vector<int>> ans(n);
+        for (auto& p : a) {
+            int rank = p[1] + 1, pos = 0;
+            for (int step = top; step; step >>= 1) {
+                int j = pos + step;
+                if (j <= n && bit[j] < rank) {
+                    rank -= bit[j];
+                    pos = j;
+                }
+            }
+            ans[pos] = p;  // 第 pos+1 个位置，下标为 pos
+            for (int j = pos + 1; j <= n; j += j & -j)
+                --bit[j];
+        }
+        return ans;
+    }
+};
+!从空位中选位置，图中只写身高
+放 5|空,空,*5,空|[5,2] 需要前面留两个空位，因此放到第 3 格。
+放 6 的后者|空,空,5,*6|[6,2] 取剩下的第 3 个空位，即第 4 格。已坐好的 5 不算入它的 k。
+放 6 的前者|*6,空,5,6|[6,0] 取第 1 个空位。它会被右侧同高者计入。
+放 7|6,*7,5,6|[7,0] 取唯一的空位。虽然它左边有人，但那个人更矮，符合 k = 0。
+?同高者的顺序要和构造方向配套。高到矮插入用 k 升序，矮到高占空位用 k 降序。混用会让同高者多算或少算。
+?若所有人身高相同，队列有什么规律？|前面的每个人都算入 k，所以从左往右的 k 必定是 0 到 n−1。
+?查找时为什么判断 bit[j] < rank 而不用小于等于？|相等时目标就是这段的最后一个空位，仍在段内。整段跳过会越过它。
+=vector<vector<int>> a{{6,2},{5,2},{7,0},{6,0}};assert((Solution().reconstructQueue(a)==vector<vector<int>>{{6,0},{7,0},{5,2},{6,2}}));

@@ -1,0 +1,97 @@
+带权图、连通分量、路径乘积、预处理
+给若干已知等式 a/b = v，变量名为字符串，v 为正实数，等式互不矛盾。按顺序求每个查询 x/y。若有变量从未出现或关系无法推断，返回 −1.0。等式与查询各不超过 20 条。
+a/b = 3，b/c = 2，d/e = 4；查询 a/c、c/a、a/d、z/z ⇒ [6,1/6,−1,−1]
+a/c 等于 (a/b) × (b/c)。反向查询把结果取倒数。a 与 d 没有任何已知联系，z 连变量表都没进。图中同一行的变量可以互相换算。
+*a|÷3|b|÷2|*c~d|÷4|e
+@把等式变成路，每次查询沿路相乘
+建立一张带权图。若 u/v 等于 w，就从 u 指向 v 标记 w，从 v 指回 u 标记 1/w。从 x 出发走到中间点 u 时，手里已有 x/u，下一步再乘 u/v 就得到 x/v，分子分母中的 u 被约掉。
+每次查询重新搜索。队列中存当前变量及起点到它的累计比值。从已知的 x 出发时令 x/x = 1。每个变量首次入队时就标记，避免正反边反复绕圈。等式保证一致，因此任意一条抵达终点的路径都能给出正确答案。
+若 x 未出现，必须先返回 −1。若队列已空也没遇到 y，就没有连接二者的已知关系。这个方法直观，但每次都可能重走整张图。
+#平均 O(E+Q(V+E))|O(V+E)|V 为变量数，E 为等式数，Q 为查询数。按短变量名哈希平均常数计，建图保存 2E 条边，每次搜索至多走遍图。队列及访问表每次复用 O(V) 空间，输出另计。
+class Solution {
+public:
+    vector<double> calcEquation(vector<vector<string>>& eq,
+                                vector<double>& val,
+                                vector<vector<string>>& qs) {
+        unordered_map<string,vector<pair<string,double>>> g;
+        for (int i = 0; i < (int)eq.size(); ++i) {
+            auto a = eq[i][0], b = eq[i][1];
+            g[a].push_back({b, val[i]});
+            g[b].push_back({a, 1.0 / val[i]});
+        }
+        vector<double> ans;
+        for (auto& q : qs) {
+            queue<pair<string,double>> todo;
+            unordered_set<string> seen;
+            if (g.count(q[0])) {
+                todo.push({q[0], 1.0});
+                seen.insert(q[0]);
+            }
+            double result = -1;
+            while (!todo.empty()) {
+                auto [u, ratio] = todo.front(); todo.pop();
+                if (u == q[1]) { result = ratio; break; }
+                for (auto [v, w] : g.at(u))
+                    if (seen.insert(v).second)
+                        todo.push({v, ratio * w});
+            }
+            ans.push_back(result);
+        }
+        return ans;
+    }
+};
+@给每个连通分量选一个共同的参照量
+在能互相到达的一组变量中任选一个 r。记 scale[u] = u/r，初始 scale[r] = 1。若已知 u/v = w，则 v/r = (u/r) ÷ w。按此规则把每个变量的换算比例算一次，并标记它属于哪一组。
+以后查询 x/y，只需检查两个变量都已知且在同一组内，再算 scale[x] ÷ scale[y]。两个相同的参照量 r 会相互抵消，因此选哪个变量当参照都可以。若两个分量没有联系，绝不能直接把各自的比例相除。
+代码用 map 保存图和标记，避免依赖哈希分布。换成 unordered_map 后，平均每次查询可降到常数时间。预处理适合同一张图上反复查询的情形。
+#O((V+E+Q) log(V+1))|O(V+E)|每个分量只搜索一次，每条边检查一次。map 查询和更新为对数时间，每次除法为常数时间。图、比例表、分组表和队列总共线性空间，返回数组另计。
+class Solution {
+public:
+    vector<double> calcEquation(vector<vector<string>>& eq,
+                                vector<double>& val,
+                                vector<vector<string>>& qs) {
+        map<string,vector<pair<string,double>>> g;
+        for (int i = 0; i < (int)eq.size(); ++i) {
+            auto a = eq[i][0], b = eq[i][1];
+            g[a].push_back({b, val[i]});
+            g[b].push_back({a, 1.0 / val[i]});
+        }
+        map<string,string> root;
+        map<string,double> scale;
+        for (const auto& entry : g) {
+            string r = entry.first;
+            if (root.count(r)) continue;
+            root[r] = r;
+            scale[r] = 1.0;
+            queue<string> q;
+            q.push(r);
+            while (!q.empty()) {
+                auto u = q.front(); q.pop();
+                for (auto [v, w] : g.at(u)) {
+                    if (root.count(v)) continue;
+                    root[v] = r;
+                    scale[v] = scale[u] / w;  // v 除以参照量
+                    q.push(v);
+                }
+            }
+        }
+        vector<double> ans;
+        for (auto& q : qs) {
+            auto x = q[0], y = q[1];
+            if (!root.count(x) || !root.count(y) ||
+                root.at(x) != root.at(y)) ans.push_back(-1.0);
+            else ans.push_back(scale.at(x) / scale.at(y));
+        }
+        return ans;
+    }
+};
+!在同一组内换算相对大小
+选 a 为参照|*a=1,b=?,c=?|先设 a/a = 1。从 a 沿权重 3 的边到 b，得到 b/a = 1/3。
+沿 b 到 c|a=1,b=1/3,*c=1/6|b/c = 2，故 c/a = (1/3) ÷ 2 = 1/6。
+另起一组|*d=1,e=1/4|d、e 与前三个变量不连通，改以 d 为参照。它们的组号不同。
+查同组|*a=1,*c=1/6|a/c = 1 ÷ (1/6) = 6。反向查询得到 1/6。
+查未知关系|a组,d组,*z未知|a/d 跨组，z/z 的变量未知，两者都返回 −1.0。
+?注意两种方向。沿边累计 x/u 时要乘 u/v；保存 u/r 时则要除以 u/v。先把分式写出来，看中间量如何消去。
+?已知 a/b = 3，查询 b/b 返回什么？|b 在已知变量表中，比例除以自身得到 1。
+?两个变量在不同组中也恰好有相同的 scale，能返回 1 吗？|不能。它们使用不同的参照量，两个参照之间的比例仍未知。
+=vector<vector<string>> eq{{"a","b"},{"b","c"},{"d","e"}},q{{"a","c"},{"c","a"},{"a","d"},{"z","z"}};vector<double> v{3,2,4};auto r=Solution().calcEquation(eq,v,q);assert(abs(r[0]-6)<1e-9&&abs(r[1]-1.0/6)<1e-9&&r[2]==-1&&r[3]==-1);

@@ -1,0 +1,46 @@
+单链表、地址集合、快慢指针、相对速度
+从头结点沿 next 一直走，判断能否再次到达已走过的同一结点。若能，返回 true，否则返回 false。不同结点至多 1 万。题面可能用 pos 说明尾部指向哪里，但函数只能使用 head。
+A→B→C→D，D 的下一步回到 B ⇒ true
+A 是进环前的直路，B、C、D 三个结点组成环。第二次到达 B 后，后面的路线也会原样重复。字母代表地址。
+A|→|*B|→|C|→|D|↩B
+@把到过的每个结点都登记起来
+只要还不是空指针，就检查这个地址有没有出现过。第一次见就存进集合继续走，第二次见就有环。因为 next 的方向固定，再次进入相同的结点之后，只能重复走过同一段路。
+在 C++ 中，unordered_set 的 insert 同时尝试写入并报告结果。返回值的 second 是一个布尔值，已有相同地址就插入失败。这个办法用空间换来了直接判断重复的能力。
+#平均 O(n)，最坏 O(n²)|O(n)|n 表示不同结点数。至多查看 n+1 次，散列严重冲突时一次操作可达 O(n)。集合要存最多 n 个地址。
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        unordered_set<ListNode*> seen;
+        while (head) {
+            if (!seen.insert(head).second) return true;
+            head = head->next;
+        }
+        return false;
+    }
+};
+@用跑道上的追及代替登记
+让慢指针每轮走一步，快指针每轮走两步。无环时快指针会先走到空或最后一个结点。有环时，慢指针进入环后，快指针必然也在环内。
+环长为 c。想象沿环数从快指针到慢指针还差几步。两人一起移动后，这个差距每轮减少一格，绕圈按 c 重新计数，因此最多 c 轮就会降为零。用一步的相对速度能保证不会跳过相遇位置。相遇只证明有环，不保证相遇点就是入口。
+#O(n)|O(1)|慢指针走完进环前缀再走至多一圈就会相遇，无环时快指针走到链尾。只使用两个地址。
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast && fast->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+            if (slow == fast) return true; // 走完再比较
+        }
+        return false;
+    }
+};
+!慢指针一步，快指针两步
+第 0 轮|*A,B,C,D|都从 A 出发，初始相等还不能说明有环。
+第 1 轮|A,*B,C,D~A,B,*C,D|上排慢指针从 A 到 B，下排快指针经过 B 到 C。
+第 2 轮|A,B,*C,D~A,*B,C,D|快指针从 C 经 D 绕回 B，此时再追一格就能赶上慢指针。
+第 3 轮|A,B,C,*D~A,B,C,*D|慢指针到 D，快指针经 C 也到 D，相遇，返回 true。
+?检查 fast->next 之前必须先确认 fast 非空。长度为 2 的无环链会让 fast 一次跳到空，下一轮若直接解引用会出错。
+?单个结点指向自己，能判断吗？|能。循环条件成立，两个指针移动后都回到该结点，第一轮就返回 true。
+?如果两枚指针都每轮只走一步呢？|从同一起点出发会一直重合，普通直链也会被误判。必须让速度不同并在移动之后检查。
+=ListNode a(1),b(2),c(3),d(4);a.next=&b;b.next=&c;c.next=&d;assert(!Solution().hasCycle(&a));d.next=&b;assert(Solution().hasCycle(&a));assert(!Solution().hasCycle(nullptr));

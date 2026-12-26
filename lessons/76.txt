@@ -1,0 +1,66 @@
+可变窗口、需求计数、贪心收缩
+给两个非空且区分大小写的英文字母串 s、t。找 s 中包含 t 所有字符的最短连续片段，每种字符至少出现 t 要求的次数。无解返回空串，有解时最短答案唯一。
+s=BAACAB，t=AAB ⇒ BAA
+需要两个 A 和一个 B。BA 不够，BAA 刚好满足。尾部的 ACAB 也符合，但长度为 4。
+*B|*A|*A|C|A|B
+@枚举起点，找到第一段合格区间
+用 need 表示各字符还差几份，missing 表示总共还缺几个字符。加入某个字符前若该格仍为正，它可以填补一个空缺，否则只是多余的一份。每次都将该格减一，允许出现负数。
+每个起点重新复制需求。首次补齐时已经得到这个起点下最短的区间，可以停止内层循环。比较所有起点的最短解即可。只记录下标和长度，最后再复制答案。
+#O(m²+n)|O(1)|m 和 n 分别是 s、t 的长度。先读 t，再为每个起点最多扫 m 项。字符表固定 128 格，不计输入输出。
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        array<int,128> base{};
+        for (int c:t) ++base[c];
+        int m=s.size(), pos=0, best=m+1;
+        for (int l=0; l<m; ++l) {
+            auto d=base;
+            int missing=t.size();
+            for (int r=l; r<m; ++r) {
+                if (d[(int)s[r]]-- > 0) --missing;
+                if (!missing) {
+                    if (r-l+1<best) pos=l, best=r-l+1;
+                    break;
+                }
+            }
+        }
+        return best>m ? "" : s.substr(pos,best);
+    }
+};
+@右端补齐字符，左端挤掉多余部分
+一旦 [l,r] 合格，就不必再尝试同一起点更长的区间。先记下答案，再移走左端。若仍合格就继续缩，直到刚好缺了一个字符。这时再让右端前进。被放弃的每个起点都已经贡献过它的最短候选，因此不会漏掉最优解。
+维持 d[c]=需求次数−窗口次数。入窗看减一前是否大于零，出窗看加一后是否大于零。前者说明补上了缺口，后者说明刚删掉了必需的一份。missing 记录缺少的总份数，降为零即可收缩。
+#O(m+n)|O(1)|读完 t 需要 n 步，左右端各向右至多 m 步。最后截取一次至多 m 个字符。额外只需固定字符表和几个下标。
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        int d[128]{};
+        for (int c:t) ++d[c];
+        int l=0, m=s.size(), missing=t.size();
+        int pos=0, best=m+1;
+        for (int r=0; r<m; ++r) {
+            int in=s[r];
+            if (d[in]>0) --missing;
+            --d[in];
+            while (missing==0) {
+                if (r-l+1<best) {
+                    best=r-l+1;
+                    pos=l;
+                }
+                int out=s[l++];
+                if (++d[out]>0) ++missing;
+            }
+        }
+        return best>m ? "" : s.substr(pos,best);
+    }
+};
+!窗口缩短到刚好不满足为止
+读 BA|*B,*A,A,C,A,B|还缺 1 个 A，missing=1。
+读 BAA|*B,*A,*A,C,A,B|补齐，记录长度 3。随后删去最左边的 B。
+等待 B|B,*A,*A,*C,*A,B|A 已多一份，C 无需求，但仍缺 B。
+读末尾 B|B,*A,*A,*C,*A,*B|窗口长 5，已合格，先删掉多余的第一个 A。
+再缩一次|B,A,*A,*C,*A,*B|ACAB 长 4，仍不如 BAA。再删 A 将不足，右侧已无新字符，返回 BAA。
+?在每次收缩时复制整个子串可能把总时间拖回平方级。只保存起点和长度，在循环结束后截取一次。
+?s=AB 且 t=AA 能覆盖吗？|不能。一个 A 不能抵两份需求，missing 始终大于零。
+?为什么多出来的 C 也要记负数？|这样移出它时从 −1 回到 0，便不会误认为缺少一个 C。
+=assert(Solution().minWindow("BAACAB","AAB")=="BAA");

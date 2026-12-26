@@ -1,0 +1,53 @@
+二叉树、后序遍历、递归返回值、直径
+在一棵有 1 到 10⁴ 个结点的二叉树里任选两个端点。沿父子边走，不重复经过结点，最长能走多少条边？允许只停在一个结点，路径也可以绕开根。
+层序 [8,4,null,2,6,1,null,null,7] ⇒ 4
+根 8 只有左孩子。最长路从 1 经过 2、4、6 到 7，共 5 个结点、4 条边。图中亮起的部分说明只检查经过根的路径会漏解。
+8~*4|·~*2|*6~*1|·|·|*7
+@枚举路径拐点，向两侧量高度
+把树画成根在上方的样子。任何路径都有唯一最高的结点 x。到达 x 前沿一侧向上走，离开 x 后沿另一侧向下走。一侧也可能为空，此时 x 就是端点。
+定义 height(x) 为从 x 开始向下走，最长一条链的结点数。空树高 0，叶子高 1。站在 x 看，去左子树最深处的边数恰好等于左子树高度，因为还要走从 x 到左孩子的第一条边。
+于是经过 x 的最长路有 height(left) + height(right) 条边。再去左右子树找完全不经过 x 的路径，三者取最大。代价是每换一次拐点就要重新量高度。
+#最坏 O(n²)|O(h)|设 n 是结点数、h 是树高。链状树上各层分别扫描 n、n−1、… 个结点。两类递归沿一条祖先链嵌套，同时在栈中的调用数与 h 同阶。
+class Solution {
+public:
+    int height(TreeNode* x) {
+        if (!x) return 0;
+        return 1 + max(height(x->left), height(x->right));
+    }
+    int diameterOfBinaryTree(TreeNode* x) {
+        if (!x) return 0;
+        int through = height(x->left) + height(x->right);
+        int l = diameterOfBinaryTree(x->left);
+        int r = diameterOfBinaryTree(x->right);
+        return max(through, max(l, r));
+    }
+};
+@只量一次高度，顺手更新全树答案
+父结点在等孩子的高度。让孩子先递归算完，再处理自己，这叫后序遍历。当左右高度 l、r 都在手里时，用 l + r 更新目前见过的最长路，再将 1 + max(l,r) 交给父结点。
+为什么向上只能选一侧？如果左右两条链都接上，再接父边，就会有三条边在同一点分叉，不再是一条路。函数只返回能继续接长的单链，变量 best 则保留已经可以结束的完整路径。
+空树返回 0 作为起点。若两棵子树高度都正确，上面的递推也给出了当前树的正确高度。每个结点都做过一次拐点，因此最终 best 覆盖了所有可能的路径。
+#O(n)|O(h)|每个结点只做两次递归调用和常数次比较。栈深等于树高，平衡树为 O(log n)，链状树为 O(n)。best 只用一个整数。
+class Solution {
+public:
+    int height(TreeNode* x, int& best) {
+        if (!x) return 0;
+        int l = height(x->left, best);
+        int r = height(x->right, best);
+        best = max(best, l + r);  // 完整路径的边数
+        return 1 + max(l, r);     // 单链的结点数
+    }
+    int diameterOfBinaryTree(TreeNode* root) {
+        int best = 0;
+        height(root, best);
+        return best;
+    }
+};
+!把每棵子树的高度向上传
+处理 1、2|*1,2,4,6,7|叶子 1 返回高度 1。结点 2 收到 1 和 0，更新 best 为 1，向上返回 2。
+处理 7、6|1,2,4,*6,*7|同理，7 返回 1，6 返回 2。两边现在各有一条长度为 2 的分支。
+合并到 4|*1,*2,*4,*6,*7|l = r = 2，经过 4 的路径长 4。best 更新为 4，但 4 向上只返回高度 3。
+回到根|*8,4,2,1|经过 8 最长只有 3 条边，保留此前的 best = 4。
+?若用 l + r + 1 更新直径，算到的是结点数。用单结点树自测，直径应该是 0。
+?树退化为一条 6 个结点的链时，返回多少？|最上端只有一侧高度为 5，另一侧为空，直径为 5。
+?结点值相同会影响路径吗？|不会。两种解法都只读孩子指针，路径长度只由结构决定。
+=TreeNode a(8),b(4),c(2),d(6),e(1),f(7);a.left=&b;b.left=&c;b.right=&d;c.left=&e;d.right=&f;assert(Solution().diameterOfBinaryTree(&a)==4);assert(Solution().diameterOfBinaryTree(&e)==0);

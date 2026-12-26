@@ -1,0 +1,66 @@
+栈、嵌套结构、字符串追加、输出规模
+把 k[片段] 解码为该片段连续重复 k 次。片段可嵌套，普通小写字母直接保留。输入合法，长度最多 30，次数为 1 到 300 的整数，解码后长度不超过 10 万。
+s="x2[a3[b]]z" ⇒ "xabbbabbbz"
+先算出内层是 bbb，再把 abbb 整体重复两次。最外面的 x 和 z 不在括号中，都只出现一次。
+x|*2[|a|3[|b|]|*]|z
+@先算最里面的一层，再把它替换掉
+第一个右括号出现时，与它匹配的是它之前最后一个左括号。两者中间没有未解开的嵌套。向左收集紧邻左括号的所有数字，再把从数字到右括号的整段替换为展开结果。这样每轮都减少一层编码，最后只剩普通字母。
+比如 x2[a3[b]]z 先变成 x2[abbb]z，再变成 xabbbabbbz。问题是每次重新查找再替换都可能扫描、复制已经展开的长字符串。
+#O(n(n+L))|O(n+L)|n 为编码长度，L 为解码长度。最多 O(n) 对括号，每次扫描并重建长度不超过 n+L 的串。中间串、重复片段同时占用 O(n+L) 空间。
+class Solution {
+public:
+    string decodeString(string s) {
+        while (true) {
+            auto right = s.find(']');
+            if (right == string::npos) return s;
+            auto left = s.rfind('[', right);
+            auto start = left;
+            while (start && isdigit(s[start-1])) --start;
+            int k = stoi(s.substr(start, left - start));
+            string part = s.substr(left + 1, right - left - 1);
+            string repeat;
+            while (k--) repeat += part;
+            // 保留外层的前后两段
+            s = s.substr(0, start) + repeat + s.substr(right+1);
+        }
+    }
+};
+@只追加字符，用栈记住每层从哪里开始
+维护一个输出串 out，普通字母立刻写进去。遇到左括号，记下当前长度 start 和次数 k，它们说明这一层的正文会从哪儿开始。因为内层后打开先结束，用栈保存这些记录。读多位数字时把之前的值乘十再加新数字，入栈后重置计数。
+弹出一层时，内层已经处理完，从 start 到当前末尾恰好是这层展开好的一份。第一份已经在答案里，只需再写 k−1 份。每次固定读取原来的长度，避免一边追加一边把新字符当作源。用下标读取，即使扩容也不会留下过期的指针。
+#O(n+L)|O(d) 辅助，含输出 O(d+L)|d 是嵌套深度。编码只扫一次，追加的字符恰好组成最终的 L 个字符，采用摊还常数的尾部插入。每个未闭合括号只保存两个整数，不复制整段前缀。
+class Solution {
+public:
+    string decodeString(string s) {
+        stack<pair<int,int>> frames;
+        string out;
+        int k = 0;
+        for (char c : s) {
+            if (isdigit(c)) k = 10 * k + c - '0';
+            else if (c == '[') {
+                frames.push({int(out.size()), k});
+                k = 0;
+            } else if (c == ']') {
+                auto [start, times] = frames.top();
+                frames.pop();
+                int len = int(out.size()) - start;
+                // 正文已经有一份，只补其余的
+                if (len)
+                    for (int r = 1; r < times; ++r)
+                        for (int i = 0; i < len; ++i)
+                            out.push_back(out[start+i]);
+            } else out.push_back(c);
+        }
+        return out;
+    }
+};
+!看输出串如何只向右增长
+读 x2[|x,*起点1|写 x 后长度为 1，外层保存起点 1、次数 2。
+读 a3[|x,a,*起点2|写入 a，内层保存起点 2、次数 3。外层记录留在栈底。
+读 b]|x,a,b,*bb|内层原有一个 b，再补两份，输出变成 xabbb。
+读外层 ]|x,abbb,*abbb|从下标 1 开始已有四个字符 abbb，整段再追加一次。
+读 z|x,abbb,abbb,*z|所有括号都已闭合，追加普通字母 z，结果长 10。
+?别把每个数字都直接当成次数。读 12[a] 时，先得到 1，再做 1×10+2。还要在每个左括号后清零，否则外层的次数会混入内层。
+?为什么重复循环从 1 开始？|遇到右括号前已经写入一份。对 1[abc] 什么都不需要追加，从 0 开始会把它错误地写两次。
+?为何不能只说运行时间是 O(n)？|3[3[a]] 已经要写 9 个字符。每增加一层 3[...]，输出乘三。仅把答案写出来就至少需要与输出长度成正比的时间。
+=assert(Solution().decodeString("x2[a3[b]]z")=="xabbbabbbz");assert(Solution().decodeString("12[a]")==string(12,'a'));

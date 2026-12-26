@@ -1,0 +1,19 @@
+# Local caches, fetched statements, rendered chapters and binaries
+/tmp/
+/output/
+/dist/
+/node_modules/
+__pycache__/
+*.py[cod]
+*.pdf
+*.zip
+*.o
+*.out
+.venv/
+.ruff_cache/
+.pytest_cache/
+.env
+.env.*
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,87 @@
+序列化、前序遍历、空指针标记、读写游标
+实现 Codec。serialize 把二叉树变成字符串，deserialize 只根据这个字符串恢复结构和值完全相同的新树。可以自定格式，允许空树、负数、重复值；最多 10⁴ 个结点，每个值在 −1000 到 1000 之间。
+层序 [4,null,−2,4] ⇒ 前序编码 4 # −2 4 # # #，解码后恢复原树
+根 4 只有右孩子 −2，−2 又只有左孩子 4。每个 # 表示一个空孩子，数字之间用空格分隔。编码里的负号使用普通 ASCII 减号。
+*4~#|*−2~·|·|*4|#
+@按层写入，读回时两个孩子一组
+如果只存数值，根为 4、孩子为 7 的两棵树，无法区分 7 在左还是右。给每个空位置也留一个标记 #。编码时队列取出非空结点就写值并加入两个孩子，取出空指针只写 #，不再向下扩展。
+解码先读根。每次从队首拿到待补孩子的父亲，再读两个记号，先左后右填好。只有真实孩子才进入待补队列。编解码按相同顺序处理父亲，所以每个孩子都会被放回原位。
+#编码、解码各 O(n+1)|O(n+1)|n 个真实结点产生 2n 个孩子位置，加根共 2n+1 个记号。数值长度有界。队列最宽 O(n)，字符串流另有线性缓冲，重建的树另计。
+class Codec {
+public:
+    string serialize(TreeNode* root) {
+        ostringstream out;
+        queue<TreeNode*> q;
+        q.push(root);
+        while (!q.empty()) {
+            auto x = q.front(); q.pop();
+            if (!x) { out << "# "; continue; }
+            out << x->val << ' ';
+            q.push(x->left);
+            q.push(x->right);
+        }
+        return out.str();
+    }
+    TreeNode* deserialize(string s) {
+        istringstream in(s);
+        queue<TreeNode*> q;
+        auto next = [&]() -> TreeNode* {
+            string word;
+            in >> word;
+            if (word == "#") return nullptr;
+            auto x = new TreeNode(stoi(word));
+            q.push(x);
+            return x;
+        };
+        auto root = next();
+        while (!q.empty()) {
+            auto x = q.front(); q.pop();
+            x->left = next();
+            x->right = next();
+        }
+        return root;
+    }
+};
+@前序读写，一次解析恰好一棵子树
+按根、左、右写入，包括空指针。读到 # 代表本次子树为空，读到数字代表一个根，随后必须恰好再读两棵子树。由于每次递归都能自行确定结束位置，不必提前记录子树长度。
+用一个共享下标 p 标出下一记号开头。find 找到后面的空格，只截取当前记号，更新 p 后先读左边再读右边。不要反复复制剩余整串，避免链状树上的平方开销。编码端也直接向同一个字符串追加。
+这种方法用树高决定工作栈。宽而浅的树能省下大队列，特别深的树则可优先考虑上一种迭代法。两种格式须用各自配套的解码器。
+#编码、解码各 O(n+1)|工作栈 O(h+1)|每个记号只被生成或扫描一次，追加按均摊计算。除输入输出字符串及新树，辅助栈深 h+1。按值传入字符串若发生拷贝，还需 O(n+1) 空间。
+class Codec {
+public:
+    void write(TreeNode* x, string& s) {
+        if (!x) { s += "# "; return; }
+        s += to_string(x->val) + " ";
+        write(x->left, s);
+        write(x->right, s);
+    }
+    TreeNode* read(const string& s, size_t& p) {
+        size_t end = s.find(' ', p);
+        string token = s.substr(p, end - p);
+        p = end + 1;  // 下一项起点
+        if (token == "#") return nullptr;
+        auto x = new TreeNode(stoi(token));
+        x->left = read(s, p);
+        x->right = read(s, p);
+        return x;
+    }
+    string serialize(TreeNode* root) {
+        string s;
+        write(root, s);
+        return s;
+    }
+    TreeNode* deserialize(string s) {
+        size_t p = 0;
+        return read(s, p);
+    }
+};
+!按前序逐个填回孩子
+创建根|*4,#,−2,4,#,#,#|读到 4，创建根。接下来要填它的左子树。
+根的左边|4,*#,−2,4,#,#,#|读到 #，左边立即结束，下一项属于根的右子树。
+创建右孩子|4,#,*−2,4,#,#,#|读到 −2。先递归处理 −2 自己的左子树。
+恢复叶子|4,#,−2,*4,*#,*#,#|读到另一个 4，再读两个 #，它是一个叶子。返回 −2 所在层。
+结束|4,#,−2,4,#,#,*#|最后一个 # 填入 −2 的右边。所有递归层都得到完整的两个孩子，返回根。
+?数字要用分隔符，不能逐字符读。−12 是一个结点值。这里的写入函数在最后一项后也添加空格，所以读端总能找到分隔符。
+?三结点树为何有四个空记号？|6 个孩子位置里有 2 条真实父子边，剩下 4 个为空。一般地 n 个非空结点会产生 n+1 个空位置。
+?怎样验证重复值没丢结构？|对解码结果再用同一种方法编码并逐字比较。含有空位置的确定性表示同时检查了形状和每个结点的值。
+=TreeNode a(4),b(-2),c(4);a.right=&b;b.left=&c;Codec codec;auto s=codec.serialize(&a);auto r=codec.deserialize(s);assert(!r->left&&r->right->left->val==4&&codec.serialize(r)==s);assert(!codec.deserialize(codec.serialize(nullptr)));delete r->right->left;delete r->right;delete r;

@@ -1,0 +1,46 @@
+单链表、递归、三指针、原地修改
+给出单链表的头指针 head。每个结点存有整数 val 和指向下一结点的 next，尾结点的 next 指向空。将链表方向全部反过来，返回新的头指针。链表允许为空，最多 5000 个结点。
+4 → 7 → 2 → 空 ⇒ 2 → 7 → 4 → 空
+要让原来指向空的 2 成为第一个结点，原来的头 4 成为尾结点。下面两行分别是反转前后，同一个数字代表同一个结点。
+*4|→|7|→|2|→|空~2|→|7|→|*4|→|空
+@递归，先请下一层反转后面的链
+把任务拆成“反转 7 → 2”和“把 4 接到反转后的尾部”。假设递归已经返回新头 2，原来的第二个结点 7 就成了尾结点。此时 4 的 next 仍指向 7，所以通过 head->next->next 可以让 7 指回 4。
+接下来要把 4 的 next 设为空，否则 4 和 7 会围成一个小环。空链和单结点本来就符合要求，直接返回。向外层传递的始终是原尾结点的指针。
+#O(n)|O(n)|长度为 n，每个结点对应一次函数调用，返回时只改两条边。调用栈要同时记住 n 个尚待处理的头结点。
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        if (!head || !head->next) return head;
+        ListNode* first = reverseList(head->next);
+        head->next->next = head; // 旧第二个结点指回来
+        head->next = nullptr;   // 切断原来的正向边
+        return first;
+    }
+};
+@迭代，逐个把未处理的头摘到新链前面
+准备两条链。prev 指向已经反转好的部分，开始为空。cur 指向还没动过的后缀，开始是原来的头。每轮从后缀拿出一个结点，让它指向 prev，它就成了新链的头。
+最危险的操作是覆盖 cur->next，因为这是通往后面所有结点的唯一入口。先保存 after，再改方向，再更新 prev 和 cur。这样每轮反转部分增加一个，剩余部分缩短一个，两部分既不重叠也没有丢失结点。cur 为空时，新链拥有原链的全部结点。
+#O(n)|O(1)|每个结点的 next 只需改一次，必须处理全部结点。prev、cur、after 三个指针循环复用，没有创建新结点或递归栈。
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        ListNode* prev = nullptr;
+        ListNode* cur = head;
+        while (cur) {
+            ListNode* after = cur->next; // 先保留去路
+            cur->next = prev;
+            prev = cur;
+            cur = after;
+        }
+        return prev;
+    }
+};
+!上排从 prev 出发，下排从 cur 出发
+开始|空~*4,→,7,→,2|还没反转任何东西，cur 在 4。先把 7 的地址保存在 after。
+移动 4|*4,→,空~7,→,2|4 指向空，prev 指向 4，cur 沿原来的地址到达 7。
+移动 7|*7,→,4,→,空~2|先记住 2，再让 7 指向 4。现在新链从 7 开始。
+移动 2|*2,→,7,→,4~空|最后一次 after 是空。cur 变为空时返回 prev，也就是 2 的地址。
+?写成 cur->next=prev 之后再写 cur=cur->next 会退回旧的 prev，原后缀再也找不到。画出赋值前后的箭头，比背诵代码顺序更可靠。
+?初始 prev 为什么要是空？|第一个拿出的结点以后就是尾结点，它应该指向空。这样也能自然处理空链。
+?如何检查反转是否只改变了方向？|记住每个结点的地址，再反转一次。应该回到原头，而且沿 next 走过的地址顺序也恢复原样。
+=ListNode a(4),b(7),c(2);a.next=&b;b.next=&c;assert(Solution().reverseList(&a)==&c);assert(c.next==&b&&b.next==&a&&!a.next);assert(!Solution().reverseList(nullptr));

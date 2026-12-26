@@ -1,0 +1,99 @@
+有序链表、归并、分治、堆
+给出 k 条各自按非递减顺序排列的单链表，合并为一条非递减链表并返回表头。k 可为 0，也可能有空链。k 及所有结点总数 N 都不超过 1 万，重复值全部保留。
+链表 [[1,6],[2,3,9],[4,5]] ⇒ [1,2,3,4,5,6,9]
+最小值一定在某条链的头部。某条链贡献一次最小值后，它的后继马上成为新的候选。下面每行对应一条输入链。
+*1|6~*2|3|9~*4|5
+@逐条并入一条不断变长的结果链
+先学会合并两条链。比较两个表头，取较小的一枚挂到结果尾部，再推进对应指针。当其中一条用完时，另一条剩余部分内部有序，可以整段接上。
+把第一条与第二条合并，得到的有序结果再和第三条合并，如此继续。直观之处是每一步只面对两条链。问题出在早早进入结果的结点，可能在以后的每轮合并里都被重新走过。
+#O(k+Nk)|O(1)|需要遍历 k 个表头。每轮最多经过 N 个结点，至多合并 k 次。采用迭代的两链合并，只复用指针和一枚虚头。
+class Solution {
+    ListNode* join(ListNode* a, ListNode* b) {
+        ListNode dummy(0);
+        auto t = &dummy;
+        while (a && b) {
+            if (a->val <= b->val) {
+                t->next = a;
+                a = a->next;
+            } else {
+                t->next = b;
+                b = b->next;
+            }
+            t = t->next;
+        }
+        t->next = a ? a : b;
+        return dummy.next;
+    }
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        ListNode* result = nullptr;
+        for (auto head : lists) result = join(result, head);
+        return result;
+    }
+};
+@用最小堆同时维护各条链的候选
+最小堆能快速取出最小元素，每次增删只需沿树高调整。堆里只放各条未用完链表的表头，理由是被某个表头挡在后面的元素都不可能比它小。取出堆顶后，只需把同一条链的下一枚结点补进来。即使一条链连续贡献多个小值，也没有问题。
+C++ 的 priority_queue 默认把优先级最高的元素放在顶端。这里比较器让值更大的结点排到后面。若直接比较 ListNode 指针，比到的是地址，就与结点值大小无关了。
+#O(k+N log(k+1))|O(k)|扫描 k 个表头。每枚结点只入堆和出堆各一次，堆大小最多 k，每次调整 O(log(k+1))。输出直接重接原结点。
+class Solution {
+    struct Later {
+        bool operator()(ListNode* a, ListNode* b) const {
+            return a->val > b->val;
+        }
+    };
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        priority_queue<ListNode*, vector<ListNode*>, Later> pq;
+        for (auto p : lists) if (p) pq.push(p);
+        ListNode dummy(0);
+        auto t = &dummy;
+        while (!pq.empty()) {
+            auto p = pq.top();
+            pq.pop();
+            if (p->next) pq.push(p->next);
+            t->next = p;
+            t = p;
+        }
+        return dummy.next;
+    }
+};
+@平衡合并的轮次，把额外空间降到常数
+如果允许改写存放头指针的数组，可以不建立堆。第一轮把相邻两条链合并，第二轮把相邻两组合并，每轮组的跨度翻倍。第 i 个位置代表从 i 开始的整组，合并后用这个位置保存新头。没有搭档的末组直接保留到下一轮。
+同一轮内各组互不重叠，因此每个结点本轮至多被处理一次。经过对数轮后，位置 0 代表全部链表。它保留了两链归并的简单逻辑，又避免了总让第一条长链重复参加合并。这个实现会改动输入数组的部分表头。
+#O(k+N log(k+1))|O(1) 辅助|非空输入至多 ⌈log₂ k⌉ 轮，每轮处理至多 N 个结点。组数按一半递减，调度总开销 O(k)。用原头指针数组保存中间结果，没有递归栈。
+class Solution {
+    ListNode* join(ListNode* a, ListNode* b) {
+        ListNode dummy(0);
+        auto t = &dummy;
+        while (a && b) {
+            if (a->val <= b->val) {
+                t->next = a;
+                a = a->next;
+            } else {
+                t->next = b;
+                b = b->next;
+            }
+            t = t->next;
+        }
+        t->next = a ? a : b;
+        return dummy.next;
+    }
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        int k = lists.size();
+        for (int w = 1; w < k; w *= 2) {
+            for (int i = 0; i+w < k; i += 2*w)
+                lists[i] = join(lists[i], lists[i+w]);
+        }
+        return k ? lists[0] : nullptr;
+    }
+};
+!三条链分两轮合并
+初始三组|*1→6,*2→3→9,4→5|w=1，先处理下标 0 和 1 的链。
+比较表头|*1,*2,*3~6,9|先取 1，接着 2 和 3 都小于 6，取出后剩下 6 和 9。
+第一轮结束|*1,2,3,6,9~4,5|下标 0 存第一组的新头，下标 2 的链本轮轮空。
+第二轮|1,2,3,*4,*5,6,9|w=2，合并下标 0 和 2。走过 3 后先取 4 和 5，再接 6→9。返回位置 0 保存的新头。
+?合并步长为 w 时，两组的起点差 w，下一对的起点却要加 2w。若只加 w，就可能把已经连起来的链再拿去合并，导致重复甚至成环。
+?k=0 与 k=1 时分别怎样处理？|没有链就返回空。只有一条链时它本来就有序，直接返回原头，两种情况都不执行合并循环。
+?什么时候更适合用堆？|希望边读边输出最小值，或者不方便覆盖输入表头数组时，堆能逐个取出下一项。代价是维护至多 k 枚候选指针。
+=ListNode a(1),b(6),c(2),d(3),e(9),f(4),g(5);a.next=&b;c.next=&d;d.next=&e;f.next=&g;vector<ListNode*> x{&a,&c,&f};auto p=Solution().mergeKLists(x);for(int v:{1,2,3,4,5,6,9}){assert(p&&p->val==v);p=p->next;}assert(!p);

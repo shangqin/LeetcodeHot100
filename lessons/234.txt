@@ -1,0 +1,69 @@
+快慢指针、链表反转、双指针、结构恢复
+一条非空单链表有 1 到 10 万个结点，每个值是 0 到 9。判断从前向后读出的值与从后向前读出的值是否相同，返回布尔值。
+链表 1→4→7→4→1 ⇒ true
+最外层 1 与 1 相等，内层 4 与 4 相等，中心 7 无需配对。难点在于单链表只有向后的箭头，从尾结点没法直接退一步。
+*1|4|7|4|*1
+@把值抄到能反向访问的数组里
+沿 next 收集所有值。数组可以按下标任意访问，所以对每个前半段下标 i，检查它和长度减一再减 i 的那个数是否相等。任意一对不同就能立即返回 false。
+这种方法不动链表，代价是复制全部 n 个值。若想省掉数组，需要让右半段也能从外向里走。
+#O(n)|O(n)|抄写 n 个值，再比较 ⌊n/2⌋ 对。数组保存所有值，比较部分只增加常数个变量。
+class Solution {
+public:
+    bool isPalindrome(ListNode* head) {
+        vector<int> a;
+        for (; head; head = head->next)
+            a.push_back(head->val);
+        int n = a.size();
+        for (int i = 0; i < n/2; ++i)
+            if (a[i] != a[n-1-i]) return false;
+        return true;
+    }
+};
+@只翻转后半段，用两次正向读取完成对称比较
+把 slow 和 fast 都放在头上。每当 fast 后面还够走两步，就让 slow 走一步、fast 走两步。停下时，奇数长度的 slow 在正中间，偶数长度的 slow 在左半段最后一格。两种情况都从 slow->next 开始翻转。
+翻转后，右半段从原链尾出发，依次对应左半段的第一个、第二个结点。只要右边还能走，就逐对比值。奇数长度多出的中间结点永远不会参与比较。
+调用者可能还要使用原链。先把判断结果记下来，沿相同路径把后半段再反转一次，接回 slow 后面。中途发现不等也应先恢复再返回。
+#O(n)|O(1)|找中点、两次反转、比较都只走半条链左右，总量随 n 线性增长。反转用迭代完成，指针个数固定。
+class Solution {
+    ListNode* flip(ListNode* p) {
+        ListNode* prev = nullptr;
+        while (p) {
+            ListNode* next = p->next;
+            p->next = prev;
+            prev = p;
+            p = next;
+        }
+        return prev;
+    }
+public:
+    bool isPalindrome(ListNode* head) {
+        if (!head) return true;
+        auto slow = head, fast = head;
+        while (fast->next && fast->next->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+        }
+        auto right = flip(slow->next);
+        auto p = head;
+        bool ok = true;
+        for (auto q = right; q; q = q->next) {
+            if (p->val != q->val) {
+                ok = false;
+                break;
+            }
+            p = p->next;
+        }
+        slow->next = flip(right); // 无论结果如何都恢复
+        return ok;
+    }
+};
+!固定右半段的长度，让中间元素自然落单
+找中心|1,4,*7,4,1|快指针走四步到链尾，慢指针走两步落在 7 上。
+翻转右边|1,4,7~*1,*4|后半段从 4→1 变成 1→4。保留新头，待会儿还要恢复。
+比较外层|*1,4,7~*1,4|两边的第一个值都是 1，继续前进。
+比较内层|1,*4,7~1,*4|两个 4 相等，右侧到头，停止。7 无须比较。
+接回原链|1,4,7,*4,*1|再翻一次还原成 4→1，接到 7 后面，返回 true。
+?不要在值不等时直接 return false，否则右半段的箭头还指向反方向。从原头可能再也到不了原尾。
+?长度为 2 时慢指针停在哪里？|快指针无法走两步，慢指针就在第一个结点。后半段只有第二个结点，恰好比较一对。
+?为什么比较 p->val 而非 p 的地址？|回文只要求对称位置的值相同。不同位置本来就是两枚独立结点，地址通常不同。
+=ListNode a(1),b(4),c(7),d(4),e(1);a.next=&b;b.next=&c;c.next=&d;d.next=&e;assert(Solution().isPalindrome(&a));e.val=8;assert(!Solution().isPalindrome(&a));assert(c.next==&d&&d.next==&e&&!e.next);

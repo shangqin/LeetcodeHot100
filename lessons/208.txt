@@ -1,0 +1,78 @@
+前缀树、字符映射、终止标记、空间权衡
+实现 Trie 类。insert 插入一个单词，search 判断完整单词是否已插入，startsWith 判断是否存在以给定前缀开头的单词。字符串只含小写英文字母，长度 1 到 2000，总调用次数不超过 3×10⁴。
+插入 tea 和 ten；查完整 te、前缀 te、完整 ten ⇒ false、true、true
+两个单词共享 t、e 两个字母。在 e 处停下可以证明前缀存在，却不能证明 te 本身被插入过。亮起的字母是单词的终点。
+根~t~e~*a|*n
+@先把每个单词完整保存
+用字符串数组记录插入内容，查找时逐个比较。精确匹配要求长度和每个字符都相同。前缀匹配只比较开头一段，C++ 的 compare(0, p.size(), p) 返回 0 表示这段内容与 p 相等。
+如果有大量单词以 te 开头，每次查 te 或者查一个不存在的长单词，就可能反复比较相同的开头。能否只核对一次 t，再核对一次 e，就知道下一步有哪些字母可选？
+#插入均摊 O(L)，查询最坏 O(NL)|存储 O(S)，单次额外 O(L)|N 为单词数，L 为当前输入长度，S 为所有插入单词的总长度。逐个比较最多检查 N 次，每次至多 L 个字符。接口按值接收字符串可能复制 L 个字符。
+class Trie {
+public:
+    vector<string> words;
+    Trie() = default;
+    void insert(string w) {
+        words.push_back(move(w));
+    }
+    bool search(string w) {
+        for (const auto& s : words)
+            if (s == w) return true;
+        return false;
+    }
+    bool startsWith(string p) {
+        for (const auto& s : words)
+            if (s.compare(0, p.size(), p) == 0) return true;
+        return false;
+    }
+};
+@把相同前缀合并成一条公共路径
+根表示空前缀，从结点沿标有某个字母的边走一步，就给前缀追加一个字符。每个结点有 26 个出口，字符 c 减去 'a' 得到 0 到 25 的编号。用整数下标表示孩子，0 是根，也可用作没有孩子的标记，因为没有任何边会指回根。
+插入时沿已有路径走，缺哪条边就新建一个结点。走完所有字母后才把 terminal 设为真。查询共用 walk 函数，遇到缺边立刻返回 −1。若能走完，前缀查询已经成功，完整查询还要检查 terminal。
+每个结点恰好代表一条不同的前缀，因此插入相同单词不会多建结点。26 个固定出口查询快，路径稀疏时可换成只保存已有边的映射，减少未使用的格子。
+#插入均摊 O(L)，查询 O(L)|存储 O(26P)，单次额外 O(L)|P 为含根的不同前缀数，最多 S+1。每个字符只走一次，新增结点要清零固定的 26 个出口。查询时除按值传参外只用一个游标。vector 扩容开销按均摊计算。
+class Trie {
+public:
+    struct Node {
+        int child[26] = {};
+        bool terminal = false;
+    };
+    vector<Node> nodes;
+    Trie() : nodes(1) {}  // 0 号为根
+    void insert(string w) {
+        int u = 0;
+        for (char c : w) {
+            int k = c - 'a';
+            if (nodes[u].child[k] == 0) {
+                int v = nodes.size();
+                nodes.emplace_back();
+                nodes[u].child[k] = v;
+            }
+            u = nodes[u].child[k];
+        }
+        nodes[u].terminal = true;
+    }
+    int walk(const string& s) const {
+        int u = 0;
+        for (char c : s) {
+            u = nodes[u].child[c - 'a'];
+            if (u == 0) return -1;
+        }
+        return u;
+    }
+    bool search(string w) {
+        int u = walk(w);
+        return u != -1 && nodes[u].terminal;
+    }
+    bool startsWith(string p) {
+        return walk(p) != -1;
+    }
+};
+!公共前缀只走一次
+插入 tea|根,t,e,*a|从根新建 t、e、a 三个结点，只把 a 的终止位设为真。
+插入 ten|根,*t,*e,n|复用 t、e，新增 n 并标为终点。整棵树含根只用 5 个结点。
+查 te|根,t,*e|路径存在，但 e 没有终止标记。search 返回 false，startsWith 返回 true。
+查 ten|根,t,e,*n|到达已经标记的 n，完整单词匹配成功。
+?vector 新增结点可能扩容，原来的元素引用和指针会失效。先保存整数下标，扩容后用 nodes[u] 重新访问即可。
+?再插入 te 会删除 tea 吗？|不会。只需把 e 的 terminal 改为真，指向 a 和 n 的边保持不变。
+?查询不存在的前缀时应该顺手创建缺失结点吗？|不应该。查询不得修改树，否则下次前缀查询会误以为这条路径来自真实单词。
+=Trie t;t.insert("tea");t.insert("ten");assert(!t.search("te")&&t.startsWith("te")&&t.search("ten"));t.insert("te");assert(t.search("tea")&&t.search("te")&&!t.startsWith("to"));

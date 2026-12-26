@@ -1,0 +1,55 @@
+有序链表、归并、虚拟头结点、递归
+两条单链表各有 0 到 50 个结点，数值从小到大排列，允许相等。重接原有结点，得到一条同样有序的链表，返回头指针。相等元素也都要保留。
+A=[1,4,7]，B=[2,4,5] ⇒ [1,2,4,4,5,7]
+当前最小值只可能出现在两个表头。两个 4 是不同结点，这里约定相等时先接来自 A 的那个。
+*1A|4A|7A~*2B|4B|5B
+@选出最小的头，把剩余合并交给递归
+假设 A 的头比较小或与 B 一样大。因为两条链内部有序，A 的头不大于剩余任何结点，所以把它放在结果最前面一定安全。它后面的链应该由 A 的剩余部分和完整的 B 合并得到。
+每次递归至少拿走一个结点，直到一条链为空。另一条链本身已经有序，可以整段返回。外层逐一把返回的头接到选中结点的 next 上。
+#O(m+n)|O(m+n)|两链长度 m、n。交错出现时要比较到最后一个结点附近，最坏递归深度也与总长度成正比。整段剩余链无需扫描。
+class Solution {
+public:
+    ListNode* mergeTwoLists(ListNode* a, ListNode* b) {
+        if (!a) return b;
+        if (!b) return a;
+        if (a->val <= b->val) {
+            a->next = mergeTwoLists(a->next, b);
+            return a;
+        }
+        b->next = mergeTwoLists(a, b->next);
+        return b;
+    }
+};
+@迭代，把较小的结点接到已完成部分的尾端
+递归要记住每一层尚待接好的 next。改成从前往后接，只需要一个 tail 指针。第一个真实结点到来之前没有尾巴，于是临时放一个虚拟头 dummy。它的数值不参加比较，返回时取 dummy.next 跳过它。
+每轮比较 a 和 b，把小的那个挂到 tail 后，推进对应输入指针，再推进 tail。已经选出的部分始终有序，最后一个被选中的值不大于两个剩余表头。某一边用完时，这条规律保证另一边可以一次性接上。
+#O(m+n)|O(1)|每轮至少消耗一个结点，最多比较 m+n−1 次（两链非空）。只增加一个栈上的虚拟结点和几个指针，实际输出复用原结点。
+class Solution {
+public:
+    ListNode* mergeTwoLists(ListNode* a, ListNode* b) {
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (a && b) {
+            if (a->val <= b->val) {
+                tail->next = a;
+                a = a->next;
+            } else {
+                tail->next = b;
+                b = b->next;
+            }
+            tail = tail->next; // 已选部分的尾巴
+        }
+        tail->next = a ? a : b;
+        return dummy.next;
+    }
+};
+!只画已经确定的前缀，标记新接上的结点
+比较 1 与 2|虚头,*1A|接入 1，A 的候选变成 4，B 仍是 2。
+比较 4 与 2|虚头,1A,*2B|2 更小，B 的候选也变成 4。
+两个 4|虚头,1A,2B,*4A|相等时先取 A，B 的 4 仍需参与下一轮。
+比较 7 与 4|虚头,1A,2B,4A,*4B|接入 B 的 4 后，剩下 7 和 5。
+接 5 再接尾段|1A,2B,4A,4B,*5B,*7A|B 耗尽，尾巴指向 A 剩余的 7。跳过虚头返回第一个 1。
+?只移动输入指针而忘记推进 tail，下一轮就会覆盖刚刚建立的连接。虚拟结点是局部变量，不要返回它的地址，返回它指向的真实结点。
+?若 A 为空，B 为 [−2,0]，循环执行几次？|零次。直接把 dummy.next 设为 B 的头，结果仍为 [−2,0]。
+?遇到相等元素，两条输入指针能同时前进吗？|只有一次接入两枚结点才行。当前代码每轮只接一个，两个指针都走会丢掉一枚 4。
+=ListNode a(1),b(4),c(7),d(2),e(4),f(5);a.next=&b;b.next=&c;d.next=&e;e.next=&f;auto p=Solution().mergeTwoLists(&a,&d);for(int v:{1,2,4,4,5,7}){assert(p&&p->val==v);p=p->next;}assert(!p);

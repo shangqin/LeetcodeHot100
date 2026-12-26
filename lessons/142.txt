@@ -1,0 +1,54 @@
+快慢指针、环入口、模运算、哈希集合
+给出可能带环的单链表，最多 1 万个不同结点。若有环，返回从头第一次进入环的那个结点的地址，否则返回空。不能改动任何指针连接，函数也不会得到入口下标。
+A→B→C→D→E，E 指回 C ⇒ C 的地址
+前两步 A→B→C 是进入环前的路程。之后反复走 C→D→E→C。快慢指针可能在 D 相遇，答案却是 C。
+A|B|*C|D|E|↩C
+@第一个重复的地址就是入口
+沿 next 逐个走，把已经来过的结点放进集合。直路上的结点不可能被第二次访问，因为一旦走入环就无法沿 next 回到直路。环里第一个访问的结点绕完一圈也会第一个重复，它恰好就是入口。
+每次检查的是地址，不受数值重复的影响。即使整条链的 val 都是 1，也能正确区分不同结点。代价是要存下沿途所有地址。
+#平均 O(n)，最坏 O(n²)|O(n)|n 为不同结点数。最多登记 n 个结点，哈希表平均操作常数，极端碰撞时一次可能线性。集合大小至多 n。
+class Solution {
+public:
+    ListNode* detectCycle(ListNode* head) {
+        unordered_set<ListNode*> visited;
+        for (auto p = head; p; p = p->next) {
+            if (!visited.insert(p).second) return p;
+        }
+        return nullptr;
+    }
+};
+@先追上，再让一个指针回到起点
+第一阶段，slow 每轮一步，fast 每轮两步。快指针能走到空就无环。否则两人都入环后，快者每轮相对多走一格，至多一圈就能相遇。
+设慢者相遇时走了 t 步，快者走了 2t 步。两人从同一个头出发，又到达环上同一点，差的 t 步一定是环长 c 的整数倍。这个结论比直接猜入口更有用。
+设链头到入口距离为 a。相遇位置是沿原链走 t 步的地方。从这里再走 a 步，相当于从头走 a+t 步，比到入口刚好多走若干整圈。所以让一个指针回头，另一个留在相遇点，两者每次都走一步。走 a 步时一定在入口汇合。前 a 步内前者还在环外，不会更早相遇。
+#O(n)|O(1)|第一阶段慢者最多走 a+c 步，第二阶段再走 a 步，a+c 就是不同结点总数。全程只保存几个指针，不需要求出 a 或 c。
+class Solution {
+public:
+    ListNode* detectCycle(ListNode* head) {
+        auto slow = head, fast = head;
+        while (fast && fast->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+            if (slow == fast) {
+                auto p = head; // 两者现在都一步一步走
+                while (p != slow) {
+                    p = p->next;
+                    slow = slow->next;
+                }
+                return p;
+            }
+        }
+        return nullptr;
+    }
+};
+!先定位相遇点，再同步找入口
+第一轮|*B,C|慢者到 B，快者到 C，尚未相遇。
+第二轮|*C,E|慢者进入 C，快者已到 E。
+第三轮|*D,*D|快者从 E 绕到 C 再到 D。此时 t=3，正好一个环长。
+重新出发|*A,D|把 p 放回 A，slow 留在 D。此刻还不相等。
+同步一步|*B,E|两者都只移动一格，分别来到 B 和 E。
+同步两步|*C,*C|p 从 B 来到 C，slow 从 E 回到 C，找到入口。
+?第二阶段要先比较再走。入口恰好是头时，两者在重置后已经相等，若强制各走一步，可能错误返回头的后继。
+?为什么不能返回第一阶段相遇的位置？|例子中相遇点是 D，入口却是 C。相遇说明慢指针走过了整数圈长度的步数，这段距离还包含进环前的直路。
+?如果只有一个结点并且它指向自己呢？|第一轮就相遇，重置后两者仍在头结点，直接返回该结点。
+=ListNode a(1),b(2),c(3),d(4),e(5);a.next=&b;b.next=&c;c.next=&d;d.next=&e;assert(!Solution().detectCycle(&a));e.next=&c;assert(Solution().detectCycle(&a)==&c);

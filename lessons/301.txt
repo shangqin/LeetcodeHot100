@@ -1,0 +1,85 @@
+括号平衡、最少删除、回溯剪枝、去重
+字符串长 1～25，包含小写字母和最多 20 个圆括号。只能删除括号，让剩余括号合法，字母按原顺序保留。返回删除次数最少时的全部不同字符串，顺序不限。
+s = "(a)())" ⇒ ["(a())","(a)()"]
+右括号多一个。删掉 a 后面那个右括号得到 (a())，删掉末尾任一个右括号都得到 (a)()。图中标出两处能代表不同答案的选择，每次只删一处。
+(|a|*)|(|)|*)
+@对每个括号分别尝试保留和删除
+把当前还没闭合的左括号数记作 b。遇到字母必须保留；遇到左括号可以删除，也可以保留并让 b 加一；遇到右括号只有在 b 为正时才允许保留。这样读到末尾只要 b 为零，就得到一个合法串。
+最少删除等价于留下最长的串。用 best 记录目前最多能留多少字符，发现更长的就清空旧答案。相同括号删在不同位置可能得到相同结果，用集合去重。
+#平均 O(n·2^p)|O(n + Sn)|n 是长度，p 是括号数。最多有 2^p 种取舍，每条路径和一次哈希最多处理 n 个字符。递归及路径用 O(n)，集合峰值若有 S 个候选，还需 O(Sn)。哈希严重冲突时查重会更慢。
+class Solution {
+    int best;
+    unordered_set<string> ans;
+    void go(string& s, int i, int b, string& path) {
+        if (i == (int)s.size()) {
+            if (b || (int)path.size() < best) return;
+            if ((int)path.size() > best) {
+                best = path.size();
+                ans.clear();
+            }
+            ans.insert(path);
+            return;
+        }
+        char c = s[i];
+        if (c == '(' || c == ')') go(s, i+1, b, path);
+        if (c == ')' && !b) return;
+        path.push_back(c);
+        go(s, i+1, b + (c == '(') - (c == ')'), path);
+        path.pop_back();
+    }
+public:
+    vector<string> removeInvalidParentheses(string s) {
+        best = 0;
+        ans.clear();
+        string path;
+        go(s, 0, 0, path);
+        return {ans.begin(), ans.end()};
+    }
+};
+@先算左右各删几个，再搜索删在哪里
+从左向右扫描。看到左括号就登记一个可用名额，右括号尽量与已有名额匹配。没有名额时，当前前缀中右括号过多，至少要多删一个右括号。扫描结束仍未匹配的左括号也必须删掉相同的数量。按扫描得到的配对直接保留即可达到这两个下限，因此确实最少。
+递归参数 l 和 r 记录还应删除多少个左右括号。只有对应额度大于零才试删除。剩余位置若连额度和当前 b 个待匹配右括号都容不下，就立即停止。对连续相同的括号，约定只删这一段的前几个；一旦上一个相同字符已经保留，就不再删除当前字符。同一连续段只取决于保留个数，这种约定不会漏解。最终仍用集合按完整字符串去重。
+#平均 O(n·2^p) 上界|O(n + Kn)|预扫 O(n)。剪枝后最坏仍用枚举所有取舍作上界，叶子复制答案最多花 O(n)。路径和调用栈占 O(n)，去重集合存 K 个结果，按平均哈希性能计算。
+class Solution {
+    unordered_set<string> ans;
+    string path;
+    void go(string& s, int i, int b, int l, int r, bool kept) {
+        if ((int)s.size() - i < l + r + b) return;
+        if (i == (int)s.size()) {
+            ans.insert(path);  // 此时 l、r、b 都为零
+            return;
+        }
+        char c = s[i];
+        if (!kept || i == 0 || s[i-1] != c) {
+            if (c == '(' && l) go(s,i+1,b,l-1,r,false);
+            if (c == ')' && r) go(s,i+1,b,l,r-1,false);
+        }
+        if (c == ')' && !b) return;
+        path.push_back(c);
+        go(s,i+1,b+(c=='(')-(c==')'),l,r,true);
+        path.pop_back();
+    }
+public:
+    vector<string> removeInvalidParentheses(string s) {
+        int l = 0, r = 0;
+        for (char c : s) {
+            if (c == '(') ++l;
+            if (c == ')') {
+                if (l) --l;
+                else ++r;
+            }
+        }
+        ans.clear();
+        go(s,0,0,l,r,false);
+        return {ans.begin(), ans.end()};
+    }
+};
+!区分删除额度和实际删除位置
+预扫|0,*1|左右各要删除 0 和 1 个。额度由最后一个右括号触发，但也可以删前面的右括号。
+分支一|(,a,*删,(,),)|删掉第一个右括号，余额 b 此刻还是 1。后面再开一次、闭合两次，得到 (a())。
+分支二|(,a,),(,*删,)|保留第一个右括号，在连续两个右括号中删前一个，最终得到 (a)()。
+去重|(,a,),(,),*禁删|若已保留了倒数第二位，就不允许删最后一位，否则会重复。此时 b 已为零，也不能再保留它。
+?不能只比较左右括号总数。例如 )( 总数相等，第一位却永远无法配对，预扫会给出左右各删一个的额度。
+?为什么剩余长度的下限是 l + r + b？|必须先留出 l + r 个位置用于删除，再留 b 个不同的位置保留右括号以关闭现有左括号，这些位置不能共用。
+?输入只有 abc 时答案是什么？|两个删除额度都是零，所有字母必须保留，因此唯一答案是 abc。
+=auto a=Solution().removeInvalidParentheses("(a)())");sort(a.begin(),a.end());assert((a==vector<string>{"(a())","(a)()"}));

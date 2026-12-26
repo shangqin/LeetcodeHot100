@@ -1,0 +1,74 @@
+链表排序、归并排序、分治、迭代
+把一条单链表按数值从小到大排序，返回新头指针。链表可能为空，最多 5 万个结点。进阶要求 O(n log n) 时间和常数额外空间。
+4→1→3→2→0 ⇒ 0→1→2→3→4
+链表只能沿 next 前进，无法像数组那样直接访问第 i 个元素。将两段已经有序的链表接成一段却很容易，这正是归并排序擅长的操作。
+4|1|3|2|*0
+@先把结点地址放入数组，再排序重连
+顺着链收集每个指针，按指针所指结点的 val 排序。沿新顺序把相邻的两个结点接起来，最后一枚的 next 必须切断，否则可能沿旧的连接走回前面。
+这个办法重用了原结点，时间也满足要求，但每个地址都要存一遍。若想省掉数组，应利用链表本身的 next 暂存排序结果。
+#O(n log n)|O(n)|收集与重连各用一次线性扫描，排序 O(n log n)。指针数组占 n 格，超过常数空间目标。
+class Solution {
+public:
+    ListNode* sortList(ListNode* head) {
+        vector<ListNode*> a;
+        for (; head; head = head->next) a.push_back(head);
+        if (a.empty()) return nullptr;
+        sort(a.begin(), a.end(), [](ListNode* x, ListNode* y) {
+            return x->val < y->val;
+        });
+        for (size_t i = 1; i < a.size(); ++i)
+            a[i-1]->next = a[i];
+        a.back()->next = nullptr;
+        return a.front();
+    }
+};
+@自底向上，每轮把有序段长度翻倍
+单个结点自然有序。先把相邻的长度 1 段两两合并成长度 2 的有序段，再把长度 2 段两两合并成长度 4 的段。每次只取两段头中较小的结点接到尾部，剩余结点都不会比它小，因此新段保持有序。
+代码里的 cut(p,w) 从 p 开始保留最多 w 个结点，切断尾部，返回后面未处理部分的开头。连续调用两次，得到左右两段和下一组的入口。先保存下一组再合并，避免重新接线时找不到它。最后一组即使缺少右段，也会原样接上。
+每轮结束时，每个长度为 2w 的块都已经有序，最后一块可以更短。宽度达到总长度时就只剩一个有序块。用循环安排合并顺序也省掉了递归调用栈。
+#O(n log n)|O(1)|每轮切段和合并各沿链走 O(n) 步，段长每轮翻倍，共 ⌈log₂ n⌉ 轮。只维护固定数量的指针、计数和一个虚头，复用所有原结点。
+class Solution {
+    ListNode* cut(ListNode* p, int w) {
+        if (!p) return nullptr;
+        while (--w && p->next) p = p->next;
+        auto rest = p->next;
+        p->next = nullptr;
+        return rest;
+    }
+public:
+    ListNode* sortList(ListNode* head) {
+        int n = 0;
+        for (auto p = head; p; p = p->next) ++n;
+        ListNode dummy(0);
+        dummy.next = head;
+        for (int w = 1; w < n; w *= 2) {
+            auto tail = &dummy;
+            auto cur = dummy.next;
+            while (cur) {
+                auto a = cur;
+                auto b = cut(a, w);
+                cur = cut(b, w); // 记下下一组入口
+                while (a || b) {
+                    if (!b || (a && a->val <= b->val)) {
+                        tail->next = a;
+                        a = a->next;
+                    } else {
+                        tail->next = b;
+                        b = b->next;
+                    }
+                    tail = tail->next;
+                }
+            }
+        }
+        return dummy.next;
+    }
+};
+!每个方格表示一个已排好序的连续块
+初始|4,1,3,2,0|五个长度为 1 的块，彼此还没有顺序要求。
+块长 1|*1→4,*2→3,0|4 和 1 合并，3 和 2 合并，0 没有搭档，直接保留。
+块长 2|*1→2→3→4,0|比较两段头，依次取出 1、2、3、4。最后一段只有 0，也能单独接上。
+块长 4|*0,1,2,3,4|0 比第一段头 1 还小，先接它，再接第一段。下一轮宽度为 8，已经覆盖全链。
+?仅记住段首而不切断段尾，合并时可能跨入尚未处理的下一段。若把原来的相邻结点反向接回，还可能形成环。cut 的返回值与切断操作缺一不可。
+?链表有 5 个结点，为什么还要做宽度 4 的一轮？|宽度 2 合并完只保证前四个有序，第五个可能比它们都小，正如本例的 0。
+?选择相等元素时用小于等于有什么作用？|左段在原链中更早，遇到相等就先取左段，能保持相同数值结点原来的先后顺序。
+=ListNode a(4),b(1),c(3),d(2),e(0);a.next=&b;b.next=&c;c.next=&d;d.next=&e;auto p=Solution().sortList(&a);for(int i=0;i<5;++i){assert(p&&p->val==i);p=p->next;}assert(!p);

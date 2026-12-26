@@ -1,0 +1,84 @@
+二叉树、中序遍历、显式栈、Morris 遍历
+给出一棵最多 100 个结点的二叉树，按中序返回所有结点的值。中序要求对每棵子树都先访问左子树，再访问根，最后访问右子树。空树返回空数组。
+层序 [5,3,8,null,4,7] ⇒ [3,4,5,7,8]
+根 5 必须等整个左子树处理完，所以 3 的右孩子 4 也在 5 之前。进入右子树后先走到 8 的左孩子 7，再输出 8。
+*5~3|8~·|4|7|·
+@递归，把定义原样写成三个步骤
+把“访问一棵树”缩小为“访问它的左右子树”。空指针代表没有结点，直接返回。非空时先递归遍历左边，再把当前值加到结果末尾，最后递归遍历右边。
+用引用把同一个数组传给每一层，避免不断复制左右子树的结果。程序调用栈会记住尚未输出的父亲，以及从子树返回后该继续执行哪一行。
+#O(n)|O(h) 辅助|每个结点访问一次、追加一次。递归同时保留的函数帧最多与树高 h 成正比。三种方法都另需 O(n) 的结果数组。
+class Solution {
+    void walk(TreeNode* p, vector<int>& out) {
+        if (!p) return;
+        walk(p->left, out);
+        out.push_back(p->val);
+        walk(p->right, out);
+    }
+public:
+    vector<int> inorderTraversal(TreeNode* root) {
+        vector<int> out;
+        walk(root, out);
+        return out;
+    }
+};
+@显式栈，保存要回来访问的祖先
+递归里最需要记住的是“左边走完后该回来访问谁”。从根开始，只要当前结点存在，就把它压栈并一路向左。遇到空时，栈顶是最近一个左侧已处理完、自己还没输出的结点。弹出并记录它，再把它的右孩子当成下一棵要进入的树。
+即使当前指针为空，也可能还有待处理的祖先，所以外层循环条件是当前指针非空或栈非空。把函数调用替换为容器之后，复杂度不变，但不再依赖系统递归深度。
+#O(n)|O(h) 辅助|每个结点入栈出栈各一次。栈里只保留一条下降路径上尚未输出的部分，左斜树最坏会达到 n 个。
+class Solution {
+public:
+    vector<int> inorderTraversal(TreeNode* p) {
+        vector<int> out;
+        stack<TreeNode*> path;
+        while (p || !path.empty()) {
+            while (p) {
+                path.push(p);
+                p = p->left;
+            }
+            p = path.top();
+            path.pop();
+            out.push_back(p->val);
+            p = p->right;
+        }
+        return out;
+    }
+};
+@Morris 遍历，借用空右指针记录回来的路
+如果结点 p 有左子树，左子树最靠右的结点 pre 正好是中序里紧挨 p 之前的结点。它原来的右指针一定为空。第一次来到 p，就把这个空位临时指向 p，再往左走。这样处理完左子树最后一枚结点时，沿右指针恰好能回来。
+第二次来到 p，寻找 pre 时会发现它已经指向 p。这说明左子树全部完成，马上拆掉临时连接，输出 p，再往右走。没有左孩子的结点可以直接输出并右移。所有临时边都成对建立和拆除，结束时恢复原树。若树只读，应选显式栈。
+#O(n)|O(1) 辅助|寻找前驱时每段右边界只会被扫描两次，一次建立连接，一次拆除。加上正常左右移动，每条边仅走常数次。只保存当前指针和前驱，不计输出。
+class Solution {
+public:
+    vector<int> inorderTraversal(TreeNode* p) {
+        vector<int> out;
+        while (p) {
+            if (!p->left) {
+                out.push_back(p->val);
+                p = p->right;
+                continue;
+            }
+            auto pre = p->left;
+            while (pre->right && pre->right != p)
+                pre = pre->right;
+            if (!pre->right) {
+                pre->right = p; // 临时返回通道
+                p = p->left;
+            } else {
+                pre->right = nullptr; // 恢复原树
+                out.push_back(p->val);
+                p = p->right;
+            }
+        }
+        return out;
+    }
+};
+!跟踪两条临时返回通道
+初遇 5|3,→,*4,↩5|左子树最右是 4，临时让 4 的右指针回到 5，转向 3。
+访问 3、4|*3,*4|两者都没有左孩子，依次输出。4 沿临时边回到 5。
+再次到 5|3,4,*5|发现 4 已指向 5，先拆掉连接，再输出 5，向右去 8。
+初遇 8|*7,↩8|在左孩子 7 的空右指针上记下返回地址 8。输出 7 并沿临时边回来。
+再次到 8|3,4,5,7,*8|拆除 7 的临时指针，输出 8，向右为空，完成。
+?找最右结点时必须同时检查 pre->right != p。忘记这一条，第二次到达会跨回当前结点，无法识别已建立的连接。提前退出也可能留下环。
+?中序遍历一定从小到大吗？|只有满足二叉搜索树的有序条件才有这个保证。根 1 的左孩子若是 9，中序就会先输出 9。
+?为什么单独一棵右斜树不需要临时边？|每个结点的左侧都为空，可以立即输出并向右走，从不需要回到祖先。
+=TreeNode a(5),b(3),c(8),d(4),e(7);a.left=&b;a.right=&c;b.right=&d;c.left=&e;assert((Solution().inorderTraversal(&a)==vector<int>{3,4,5,7,8}));assert(!d.right&&!e.right);

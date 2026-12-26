@@ -1,0 +1,69 @@
+回溯、组合去重、排序剪枝
+给定 1～30 个互不相同的候选整数，每个数在 2～40 之间，可重复使用。找出所有总和等于 target 的组合，target 为 1～40。同一批数字换顺序只算一次，结果顺序不限。
+candidates = [5,2,3]，target = 7 ⇒ [[2,2,3],[2,5]]
+选 2 后还差 5，可以再选一次 2 后补 3，也可以直接选 5。若先选 5 后选 2，得到的仍是第二种组合。
+*2|*2|*3~2|5
+@对每个数决定继续拿还是永远跳过
+先把“顺序无关”写进搜索规则。考虑第 i 个候选时有两个互斥分支。一是用它一次，剩余目标减去它，下次还可以继续用它；二是本轮开始永远不用它，移动到 i + 1。这样一个组合由每个数拿了几次唯一确定。
+还差 0 时复制路径。若候选耗尽或还差的数已经不够拿当前值，就不能再拿它；后一种情况仍要向后找，因为后面可能有更小的数。
+#O(2^(n+D) + KD) 上界|O(n+D)|n 为候选数，D = ⌊target / 最小值⌋ 为最多取数次数。每步跳过一个或取一个，深度最多 n+D，二叉树有这一指数上界。K 个答案各复制至多 D 项，另需路径和调用栈。
+class Solution {
+    void go(vector<int>& a, int i, int rest,
+            vector<int>& p, vector<vector<int>>& ans) {
+        if (!rest) {
+            ans.push_back(p);
+            return;
+        }
+        if (i == (int)a.size()) return;
+        if (a[i] <= rest) {
+            p.push_back(a[i]);
+            go(a, i, rest - a[i], p, ans);
+            p.pop_back();  // 恢复到还没取的状态
+        }
+        go(a, i + 1, rest, p, ans);
+    }
+public:
+    vector<vector<int>> combinationSum(vector<int>& a, int t) {
+        vector<vector<int>> ans;
+        vector<int> p;
+        go(a, 0, t, p, ans);
+        return ans;
+    }
+};
+@排好序后，直接枚举下一项
+把连续跳过多个数的递归改成一个循环。候选升序排列后，一旦 a[i] 超过剩余目标 rest，后面的数更不可能选，整段都能跳过。循环只在真正取数时下潜。
+下一层从 i 开始。这样既允许再次拿 a[i]，又不会拿更小的数。任意答案都能唯一地排成非降序，故每个组合都有且只有一条路径。这里原地排序会改变候选顺序。
+#O(n log n + P + KD)|O(log n + D)|P 是访问的非降序前缀数，最坏仍可能很大。每次成功的循环对应一条树边，每层调用至多再做一次失败检查。另计排序与 K 个答案的复制。空间由常见排序调用栈、深度 D 的路径和递归栈组成，输出另计。
+class Solution {
+    void go(vector<int>& a, int start, int rest,
+            vector<int>& p, vector<vector<int>>& ans) {
+        if (!rest) {
+            ans.push_back(p);
+            return;
+        }
+        for (int i = start; i < (int)a.size(); ++i) {
+            if (a[i] > rest) break;
+            p.push_back(a[i]);
+            go(a, i, rest - a[i], p, ans); // 可重选
+            p.pop_back();
+        }
+    }
+public:
+    vector<vector<int>> combinationSum(vector<int>& a, int t) {
+        sort(a.begin(), a.end());
+        vector<vector<int>> ans;
+        vector<int> p;
+        go(a, 0, t, p, ans);
+        return ans;
+    }
+};
+!看清什么时候继续选，什么时候整段跳过
+排序|*2,3,5|目标 7，选 2，剩 5，下层仍从 2 开始。
+试三个 2|2,2,*2|只差 1，最小候选 2 已超出，返回并撤掉最后一个 2。
+改拿 3|2,2,*3|剩余从 3 变成 0，复制第一组。退回两项时，5 大于 3，结束这一层。
+换第二项|2,*3|剩 2，但下一项只能从 3 开始，不会重复产生 2、3、2。
+再换一次|2,*5|剩 0，记录第二组。退回根结点后，以 3 开头只能到 6 再剩 1，以 5 开头还差 2，均无法完成。
+?把下一层起点写成 i + 1 会禁止重复取数；写成 0 又会同时出现 2、5 和 5、2。起点 i 同时处理这两个限制。
+?未排序时看到候选超过 rest，能直接 break 吗？|不能。例如 [5,2] 且 rest = 2，跳过 5 后还有可用的 2。
+?为什么正整数条件重要？|每次取数剩余目标都会严格减小。若允许反复选 0，递归可能永远停在同一状态。
+=vector<int>a{5,2,3};assert((Solution().combinationSum(a,7)==vector<vector<int>>{{2,2,3},{2,5}}));
