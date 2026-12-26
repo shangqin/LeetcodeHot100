@@ -1,8 +1,17 @@
 # LeetcodeHot100 · 力扣热题 100 讲
 
-[在线阅读](https://shangqin.github.io/LeetcodeHot100/) · [下载完整 PDF（v0.1）](https://github.com/shangqin/LeetcodeHot100/releases/download/v0.1/LeetcodeHot100-v0.1.pdf) · [版本记录](https://github.com/shangqin/LeetcodeHot100/releases/tag/v0.1)
+[在线阅读](https://shangqin.github.io/LeetcodeHot100/) · [下载完整 PDF（v0.2）](https://github.com/shangqin/LeetcodeHot100/releases/download/v0.2/LeetcodeHot100-v0.2.pdf) · [版本记录](https://github.com/shangqin/LeetcodeHot100/releases/tag/v0.2)
 
 面向会写基础 C++、刚开始系统学习算法的读者。100 道题按 14 个专题编排，共 215 份 C++17 实现。每题从一组具体输入出发，先做直观解法，再找出重复计算或额外存储，逐步推导改进方案。每一步都分析时间和空间开销。
+
+## v0.2 学习记录
+
+- **继续阅读**　每道题分别保存上一次读到的小节和位置。首页可回到最近阅读的位置，打开指定小节链接时优先跳到该小节。
+- **标记进度**　在目录或题目页选择「未开始」「练习中」「已掌握」。首页进度按已掌握的题数计算。阅读和收藏不会自动改变掌握程度。
+- **星标收藏**　点击星形按钮即可收藏或取消收藏。勾选「只看收藏」后，仍可按关键词、专题、难度和进度筛选。
+- **备份与恢复**　在首页「我的进度」中导出 JSON 文件。在另一个浏览器中导入，检查预览后确认替换。导入覆盖本站原记录，建议先导出当前备份。
+
+记录只保存在当前浏览器的网站存储中，免登录，不上传、不自动同步。清除网站数据、退出隐私浏览或更换设备可能导致记录丢失。建议使用在线版或本地 HTTP 服务，直接打开本地文件时浏览器可能按文件隔离存储。PDF 只包含讲义内容。
 
 ## 从哪里开始
 
@@ -44,6 +53,7 @@ python3 -m pip install pypdf==6.21.4
 npm install --no-save --no-package-lock playwright
 python3 build.py
 node scripts/webcheck.cjs
+node scripts/studycheck.cjs
 node scripts/print.cjs
 python3 bind.py
 ```

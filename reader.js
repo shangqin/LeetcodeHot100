@@ -22,26 +22,10 @@ all('button.copy').forEach(btn=>btn.onclick=async()=>{
 });
 const navs=all('nav a');
 function mark(){
- let current=navs[0];
+ const visible=navs.filter(a=>!a.hidden);
+ let current=visible[0];
  for(const a of navs){const e=$(a.hash);if(e&&!e.hidden&&e.getBoundingClientRect().top<=130)current=a}
- if(scrollY+innerHeight>=document.documentElement.scrollHeight-4)current=navs.at(-1);
+ if(scrollY+innerHeight>=document.documentElement.scrollHeight-4)current=visible.at(-1);
  navs.forEach(a=>a.classList.toggle('active',a===current));
 }
 if(navs.length){window.addEventListener('scroll',mark,{passive:true});mark()}
-if($('#search')){
- const filter=()=>{
- let count=0,query=$('#search').value.trim().toLowerCase().replace(/^#/,'');
- all('.topic').forEach((section,i)=>{
- let n=0;
- section.querySelectorAll('.entry').forEach(a=>{
- let hit=(!query||(/^\d+$/.test(query)?+query===+a.dataset.id:a.textContent.toLowerCase().includes(query)||a.title.toLowerCase().includes(query)))&&(!$('#level').value||a.dataset.level===$('#level').value)&&(!$('#subject').value||$('#subject').value===section.id);
- a.hidden=!hit;if(hit)n++;
- });
- section.hidden=!n;navs[i].hidden=!n;section.querySelector('.row small').textContent=n+' 题';count+=n;
- });
- $('output').textContent=count+' / 100';$('#empty').hidden=count>0;
- };
- all('.filters input,.filters select').forEach(x=>x.oninput=filter);
- $('#clear').onclick=()=>{$('#subject').value=$('#level').value=$('#search').value='';filter()};
- filter();
-}

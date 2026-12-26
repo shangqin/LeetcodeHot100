@@ -1,5 +1,6 @@
 from course import (load, title, meta, file, chapter, chapters, order, diff, root, url, version, asset, download, P, re, json)
 import sys
+import study
 from draw import illustration
 from notes import hints
 from html import escape as e
@@ -92,7 +93,7 @@ def site(d,sheets):
  side+='</aside>'
  top=bar(f'<a href="index.html">目录</a><a href="{url(x)}" target="_blank" rel="noopener">原题 ↗</a><button class="primary" onclick="window.print()">打印本题</button>')
  content=top+'<div class="shell">'+side+'<main>'+sheets+f'<p class="help">代码按力扣 C++17 接口编写。每次选择一种解法，平台提供标准库和题目约定的节点定义。<a href="{pdf}">下载全书 PDF {version} ↗</a></p><div class="tail">{before}{after}</div></main></div>'
- (root/file(x)).write_text(page(link(x),content,reader+fit))
+ (root/file(x)).write_text(study.detail(page(link(x),content,reader+fit), x))
 def sample():
  s=P('lessons/sample.html').read_text()
  for i in range(1,7):
@@ -101,7 +102,7 @@ def sample():
  s=P('lessons/sample.html').read_text()
  s=s.replace('C++ 算法讲义</title>',f'C++ 算法讲义 {version}</title>').replace('<div class="foot">',f'<div class="foot"><a href="{pdf}">PDF {version} ↓</a>')
  s=s.replace('class="brand" href="#start"','class="brand" href="index.html"').replace('<div class="tools">','<div class="tools"><a href="index.html">目录</a>').replace('<a href="#start">回到顶部 ↑</a>',f'<a href="{file(448)}">下一题　448 →</a>')
- (root/file(1)).write_text(s)
+ (root/file(1)).write_text(study.detail(s, 1))
 def art():
  bars=[41,68,32,90,75,125,58,154,104,189]
  s='<svg viewBox="0 0 320 226" role="img" aria-label="柱状数组与扫描路径">'
@@ -113,6 +114,10 @@ def art():
  return s+'</svg>'
 def home():
  easy,mid,hard=[sum(diff(x)==k for x in order) for k in ('简单','中等','困难')]
+ labels={'task':'题意与示例','pairs':'双重循环','sort':'排序与双指针','twice':'两遍哈希表','once':'一遍哈希表','cost':'最优性与取舍','quiz':'动手自测'}
+ for x,d in D.items():
+  labels.update({f'q{x}':'题意与示例', f'q{x}trace':d.heading, f'q{x}quiz':'动手自测'})
+  labels.update({f'q{x}m{i}':w.name for i,w in enumerate(d.ways,1)})
  opts=nav=blocks=''
  for i,(name,group) in enumerate(chapters,1):
   opts+=f'<option value="c{i}">{name}</option>'
@@ -120,13 +125,13 @@ def home():
   blocks+=f'<section class="topic" id="c{i}"><div class="row"><h2><span class="num">{i:02}</span>{name}</h2><small>{len(group)} 题</small></div>'
   for x in group:
    tags=D[x].tags if x in D else '枚举、排序、双指针、哈希表'
-   blocks+=f'<a class="entry" href="{file(x)}" data-level="{diff(x)}" data-id="{x}" title="{e(name+" "+meta[x]["title"])}"><span class="id">{x}</span><strong>{title(x)}</strong><span class="tags">{e(tags)}</span>{icon(x)}<span class="arr">→</span></a>'
+   blocks+=f'<div class="entry" data-level="{diff(x)}" data-id="{x}" title="{e(name+" "+meta[x]["title"])}"><a class="lesson-link" href="{file(x)}"><span class="id">{x}</span><strong>{title(x)}</strong><span class="tags">{e(tags)}</span>{icon(x)}</a>{study.controls(x)}</div>'
   blocks+='</section>'
  body=bar(f'<a href="https://leetcode.cn/problem-list/2cktkvj/" target="_blank" rel="noopener">力扣题单 ↗</a><a href="{pdf}" class="btn">PDF {version} ↓</a>')
- body+=f'''<main class="home"><div class="hero"><div><div class="unit">14 个专题　 /　 {easy} 简单　 {mid} 中等　 {hard} 困难</div><h1>从第一种解法开始</h1><p>用同一组数据走过不同解法，看看哪一步省了时间，哪一步省了空间。按章学习，或从一道你正想解决的题开始。</p><p style="margin-top:20px"><a class="btn" href="{file(1)}">从两数之和开始 →</a></p></div>{art()}</div>
-<div class="filters"><input id="search" type="search" placeholder="搜索题号、题名或知识点" aria-label="搜索题目"><select id="subject" aria-label="专题"><option value="">全部专题</option>{opts}</select><select id="level" aria-label="难度"><option value="">全部难度</option><option>简单</option><option>中等</option><option>困难</option></select><button id="clear">重置</button><output>100 / 100</output></div>
+ body+=f'''<main class="home"><div class="hero"><div><div class="unit">14 个专题　 /　 {easy} 简单　 {mid} 中等　 {hard} 困难</div><h1>从第一种解法开始</h1><p id="welcome">用同一组数据走过不同解法，看看哪一步省了时间，哪一步省了空间。按章学习，或从一道你正想解决的题开始。</p><div class="resume-line"><a class="btn" id="resume" href="{file(1)}">从两数之和开始 →</a><span id="resume-detail"></span></div></div>{study.SUMMARY}</div>
+<div class="filters"><input id="search" type="search" placeholder="搜索题号、题名或知识点" aria-label="搜索题目"><select id="subject" aria-label="专题"><option value="">全部专题</option>{opts}</select><select id="level" aria-label="难度"><option value="">全部难度</option><option>简单</option><option>中等</option><option>困难</option></select>{study.FILTERS}<button id="clear">重置</button><output>100 / 100</output></div>
 <div class="homegrid"><aside><nav>{nav}</nav></aside><div>{blocks}<p id="empty" hidden>没有匹配的题目。请更换关键词或重置筛选。</p><p class="help">题号与难度来自力扣热题 HOT 100 题单 2cktkvj。讲解与例题为独立编写。会员题 253 采用自编的会议排期问题。每道题可单独打印。</p></div></div></main>'''
- (root/'index.html').write_text(page('学习目录',body,reader))
+ (root/'index.html').write_text(study.enhance(page('学习目录',body+study.DIALOG,reader), labels))
 def front(pages,total):
  cover=f'<article class="sheet"><div class="phead"><b>HOT 100　 /　 C++17</b><span>算法学习讲义　　 {version}</span></div><div class="content">'
  cover+='<h1 class="booktitle">力扣热题 100 讲</h1><h2 style="margin:0;color:#006e63">从第一种解法开始</h2>'
