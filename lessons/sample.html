@@ -390,7 +390,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.68}
 <p><strong>不会漏选。</strong>设正确下标为 p &lt; q。若还没返回，走到 q 时，表中一定有 <code>nums[p]</code>。它恰好等于 <code>target - nums[q]</code>，这次查询必定成功。</p>
 <h3 class="sub">省掉一遍，复杂度会再降一级吗？</h3><div class="eq"><code>平均 O(n)　最坏 O(n²)</code><span>额外空间 O(n)</span></div>
 <p>每轮查一次，至多写一次。若在第 k 个数命中，平均用时 O(k)，最多存 k − 1 条记录。最早第二个数就能结束，最迟读完 n 个。若记录都挤在同一组，第 k 次可能要看前 k − 1 条，累加可达 O(n²)。</p>
-</section><div class="paper"><a href="https://leetcode.cn/problems/two-sum/">原题　leetcode.cn/problems/two-sum/</a><span>两数之和　·　4 / 6</span></div></article><div class="print"><article class="sheet"><div class="printhead"><span><b>HOT 100</b> 第 01 章　哈希表与前缀和</span><span>1. 两数之和　 /　 对照代码</span></div><section><h2><span class="sec">C++17</span>对照两种写法，找出循环里变了什么</h2>
+<p class="print"><strong>负数示例，目标 5。</strong>读 −3 找 8，未命中，记 −3 → 0。读 4 找 1，未命中，记 4 → 1。读 8 找 −3，命中下标 0，返回 [0, 2]，无需读末尾的 2。</p></section><div class="paper"><a href="https://leetcode.cn/problems/two-sum/">原题　leetcode.cn/problems/two-sum/</a><span>两数之和　·　4 / 6</span></div></article><div class="print"><article class="sheet"><div class="printhead"><span><b>HOT 100</b> 第 01 章　哈希表与前缀和</span><span>1. 两数之和　 /　 对照代码</span></div><section><h2><span class="sec">C++17</span>对照两种写法，找出循环里变了什么</h2>
 <p>两份代码都用数值查下标，每次提交选一份。<code>int n = nums.size();</code> 把数组长度记为 n，<code>auto</code> 让编译器根据右侧表达式推断变量的类型。</p>
 <h3 class="sub">A　两遍法先写满整张表，再检查是不是自己</h3><div class="listing"><div class="row"><span>C++17　·　两遍哈希表</span><button class="copy" data-id="paper3">复制代码</button></div><pre tabindex="0" aria-label="两遍哈希表参考代码"><code id="paper3" style="color:inherit;font-size:inherit"><span class="kw">class</span> <span class="ty">Solution</span> {
 <span class="kw">public</span>:

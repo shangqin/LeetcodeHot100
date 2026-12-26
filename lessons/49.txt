@@ -4,15 +4,20 @@
 tea 和 eat 各有一个 a、e、t。tan 和 ant 的字母种类完全相同，bee 中的 e 却出现了两次。
 *tea|tan|*eat|ant|bee
 @按排序后的字符串归档
+设有 n 个词，最长 k 个字符。逐个和每组的首词比，用 26 格计数抵消两个词的字母，全归零才同组。若每词都另开一组，要比 n(n−1)/2 次，最坏时间 O(n²(k+26))，除分组结果外只需 O(26) 计数空间。
 与其把一个新单词和已有单词逐一比较，不如给每个单词算出唯一的分组标识。把字母排好序，顺序差异就消失了。tea 和 eat 都变成 aet。若两个排序结果相同，每个字母的个数必相同；反过来也成立。
 用标识作哈希表的键，值是一组原单词。方括号第一次访问新键时会建立空列表。只排序副本，否则会丢掉组内原本的拼写。
-#平均 O(nk log(k+1)+n)|O(n(k+1))|n 为单词数，k 为最长长度。每个串排序后还要线性计算哈希。表保存字符串和键，空串也占一个对象。哈希严重冲突会增大比较开销。
+>前两个词|*tea → aet,tan → ant|排序键不同，先分两组，组里仍保存原词。
+>读 eat|*aet,ant|eat 排序得 aet。用相同键回到 tea 所在的组。
+>读 ant|aet,*ant|ant 本来有序，键恰好属于 tan 的组。
+>读 bee|aet,ant,*bee|没有对应旧键，新开一组。最后按组取走原词。
+#平均 O(nk log(k+1)+n)|O(n(k+1))|n 为单词数，k 为最长长度。每个串排序后还要线性计算哈希。表保存字符串和键，空串也占一个对象。若所有键冲突，每次最多再比较 n 个长 k 的键，总计可额外花 O(n²(k+1)) 时间。
 class Solution {
 public:
     vector<vector<string>> groupAnagrams(vector<string>& words) {
         unordered_map<string, vector<string>> groups;
         for (auto& w : words) {
-            string key = w;
+            string key = w;  // 只改副本，原单词仍要放进答案
             sort(key.begin(), key.end());
             groups[key].push_back(w);
         }
@@ -22,8 +27,10 @@ public:
     }
 };
 @用 26 个计数直接表示一组
+看一下 aet 这个键。它真正要告诉我们的是 a、e、t 各出现一次。能否直接生成这份统计，跳过排序？
 排序做了多余的比较。字母只有 26 种，给每个字母一个固定位置。遇到 c 就将第 c−'a' 格加一。两个计数向量完全一致，当且仅当它们可以互相重排。
 本题每个串至多 100 个字符，单个计数可以装进一个 char。用长度恰为 26 的 string 当作二进制键，内部的零字节也参加比较。表只保存组号，单词直接放入答案，避免暂存整组。
+^每个字符都可能决定归组，空串也要逐个输出。固定字母表时，平均 O(S+n) 已匹配读取和输出的规模。代价是为每组保存键，且依赖哈希分布。短单词用排序键也很直观。
 #平均 O(S+26n)|O(26g)|S 是全部字符数，g 是组数。读完 S 个字符，另为每个串初始化并哈希 26 格。表保存 g 个定长键和组号，不计输出。极端冲突可使查表总计 O(26n²)。
 class Solution {
 public:
@@ -33,7 +40,7 @@ public:
         for (auto& w : words) {
             string key(26, 0);
             for (char c : w) ++key[c - 'a'];
-            auto [it, fresh] = id.emplace(key, ans.size());
+            auto [it, fresh] = id.emplace(key, ans.size());  // 已有键会返回原来的组号
             if (fresh) ans.emplace_back();  // 新分组
             ans[it->second].push_back(w);
         }

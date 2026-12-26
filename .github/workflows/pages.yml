@@ -24,7 +24,7 @@ jobs:
         run: |
           python3 build.py --pages
           python3 scripts/check_site.py
-      - name: Compile and test 215 C++17 implementations
+      - name: Compile and test all C++17 implementations
         run: |
           python3 check.py all
           python3 scripts/test_two_sum.py

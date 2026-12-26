@@ -29,3 +29,32 @@ function mark(){
  navs.forEach(a=>a.classList.toggle('active',a===current));
 }
 if(navs.length){window.addEventListener('scroll',mark,{passive:true});mark()}
+
+// Keep every row in the document so printing always expands a paused walkthrough.
+for (const heading of all('.walktitle')) {
+ const walk = heading.nextElementSibling;
+ const rows = [...walk.querySelectorAll('.walkstep')];
+ const controls = document.createElement('div');
+ controls.className = 'walk-tools web';
+ controls.innerHTML = '<button type="button" aria-pressed="false">单步查看</button><button type="button" hidden>上一步</button><output hidden></output><button type="button" hidden>下一步</button>';
+ const [toggle, back, count, forward] = controls.children;
+ let current = 0;
+ function update(index) {
+  current = index;
+  rows.forEach((row, i) => row.classList.toggle('current', i === index));
+  count.value = (index + 1) + ' / ' + rows.length;
+  back.disabled = index === 0;
+  forward.disabled = index === rows.length - 1;
+ }
+ toggle.onclick = () => {
+  const single = walk.classList.toggle('single');
+  toggle.setAttribute('aria-pressed', single);
+  toggle.textContent = single ? '展开全部' : '单步查看';
+  back.hidden = count.hidden = forward.hidden = !single;
+  update(0);
+ };
+ back.onclick = () => update(current - 1);
+ forward.onclick = () => update(current + 1);
+ walk.setAttribute('aria-live', 'polite');
+ heading.after(controls);
+}

@@ -25,7 +25,7 @@ for i,x in enumerate(order):
  go(1+i//25,rects[i+14],pages[x])
  for pi in range(pages[x]-1,pages[order[i+1]]-1 if i<99 else len(out.pages)):
   go(pi,(.075,.918,.46,.974),2+i//25)
-out.add_metadata({'/Title':f'力扣热题 100 讲 · C++17 算法讲义 {version}','/Subject':'14 个专题，100 道题，215 份实现','/Author':'HOT 100 学习手册'})
+out.add_metadata({'/Title':f'力扣热题 100 讲 · C++17 算法讲义 {version}','/Subject':f'14 个专题，100 道题，{4+sum(map(len,json.loads(P("tmp/expect.json").read_text()).values()))} 份实现','/Author':'HOT 100 学习手册'})
 target=root/'pdf'/asset
 target.parent.mkdir(exist_ok=True,parents=True)
 out.write(target)

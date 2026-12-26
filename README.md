@@ -1,10 +1,19 @@
 # LeetcodeHot100 · 力扣热题 100 讲
 
-[在线阅读](https://shangqin.github.io/LeetcodeHot100/) · [下载完整 PDF（v0.2）](https://github.com/shangqin/LeetcodeHot100/releases/download/v0.2/LeetcodeHot100-v0.2.pdf) · [版本记录](https://github.com/shangqin/LeetcodeHot100/releases/tag/v0.2)
+[在线阅读](https://shangqin.github.io/LeetcodeHot100/) · [下载完整 PDF（v0.3）](https://github.com/shangqin/LeetcodeHot100/releases/download/v0.3/LeetcodeHot100-v0.3.pdf) · [版本记录](https://github.com/shangqin/LeetcodeHot100/releases/tag/v0.3)
 
-面向会写基础 C++、刚开始系统学习算法的读者。100 道题按 14 个专题编排，共 215 份 C++17 实现。每题从一组具体输入出发，先做直观解法，再找出重复计算或额外存储，逐步推导改进方案。每一步都分析时间和空间开销。
+面向会写基础 C++、刚开始系统学习算法的读者。100 道题按 14 个专题编排，共 217 份 C++17 实现。每题从一组具体输入出发，先做直观解法，再找出重复计算或额外存储，逐步推导改进方案。每一步都分析时间和空间开销。
 
-## v0.2 学习记录
+## v0.3 逐步图解
+
+[按题查看 100 题的解法顺序、图解步骤和 PDF 起始页](docs/v0.3.md)
+
+每种主要解法配分步图解。先在纸上算出下一步，再点「单步查看」核对。打印时所有步骤自动展开。解法对照表后说明每种方法的适用条件，以及时间、辅助空间和输入可否改写之间的取舍。
+
+- [70. 爬楼梯](https://shangqin.github.io/LeetcodeHot100/070-climbing-stairs.html) 从递归、填表、滚动变量推到二进制快速倍增。
+- [416. 分割等和子集](https://shangqin.github.io/LeetcodeHot100/416-partition-equal-subset-sum.html) 比较二维表、倒序更新和位集平移。
+
+## 学习记录
 
 - **继续阅读**　每道题分别保存上一次读到的小节和位置。首页可回到最近阅读的位置，打开指定小节链接时优先跳到该小节。
 - **标记进度**　在目录或题目页选择「未开始」「练习中」「已掌握」。首页进度按已掌握的题数计算。阅读和收藏不会自动改变掌握程度。
@@ -19,7 +28,7 @@
 - [接雨水](https://shangqin.github.io/LeetcodeHot100/042-trapping-rain-water.html)　从逐列计算走到前后缀最大值，再用双指针减少存储。
 - [二叉树的直径](https://shangqin.github.io/LeetcodeHot100/543-diameter-of-binary-tree.html)　区分向父结点返回的高度与经过当前结点的路径长度。
 
-网站支持按题号、题名、知识点和难度检索。每题都可逐步演示、复制代码、独立打印。完整 PDF 为 352 页 A4，含可点击目录和书签，双面长边翻转打印共 176 张纸。
+网站支持按题号、题名、知识点和难度检索。每题都可逐步演示、复制代码、独立打印。完整 PDF 为 464 页 A4，含可点击目录和书签，双面长边翻转打印共 232 张纸。
 
 题号和难度来自[力扣热题 HOT 100 题单](https://leetcode.cn/problem-list/2cktkvj/)。讲义使用独立编写的题意说明、示例与推导。第 253 题为会员题，采用自编会议排期问题讲解。代码按力扣接口独立使用，基础解法用于推导，部分不满足进阶限制。测试在本地运行，未提交在线判题。
 

@@ -27,14 +27,24 @@ def parse(x):
   name,*paras=intro1.strip().splitlines()
   cost,code=info.strip().split('\n',1)
   t,space,why=cost.split('|',2)
-  ways.append(Obj(name=name,ps=paras,time=t,space=space,why=why,code=code.strip()))
+  ps = [line for line in paras if not line.startswith(('>', '^'))]
+  diagram = [line[1:].split('|') for line in paras if line.startswith('>')]
+  conclusions = [line[1:] for line in paras if line.startswith('^')]
+  if len(ways) == len(parts)-1:
+   assert not diagram and len(conclusions)==1 and conclusions[0], (x, name, 'missing tradeoff')
+   conclusion = conclusions[0]
+  else:
+   assert not conclusions and len(diagram)>=3, (x, name, 'missing walkthrough')
+   assert all(len(row)==3 and all(row) for row in diagram), (x, name, diagram)
+  assert ps and t and space and why and re.search(r'//.*[一-龥]',code), (x, name)
+  ways.append(Obj(name=name,ps=ps,diagram=diagram,time=t,space=space,why=why,code=code.strip()))
  tail,_,test=tail.partition('\n=')
  trace,trap,*questions=tail.strip().split('\n?')
  heading,*steps=trace.splitlines()
  steps=[z.split('|',2) for z in steps if z]
  qs=[a.split('|',1) for a in questions]
  assert len(ways)>=2 and len(steps)>=3 and len(qs)>=2 and all(len(z)==3 for z in steps) and all(len(z)==2 for z in qs),(len(ways),len(steps),qs)
- return Obj(x=x,tags=intro[0],task=intro[1],example=intro[2],explain=intro[3],picture=intro[4],ways=ways,heading=heading,steps=steps,trap=trap,qs=qs,test=test)
+ return Obj(x=x,conclusion=conclusion,tags=intro[0],task=intro[1],example=intro[2],explain=intro[3],picture=intro[4],ways=ways,heading=heading,steps=steps,trap=trap,qs=qs,test=test)
 def load():
  data={}
  for x in order[1:]:

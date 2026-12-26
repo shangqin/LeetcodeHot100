@@ -37,43 +37,64 @@ def highlight(code):
  return re.sub(r"""//.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:if|while|return|static|class|public|private|struct|void|for|else|using|do|break|continue|const|auto|true|false|nullptr|new|delete|vector|int|long|double|char|short|size_t|pair|bool|queue|stack|deque|string|array|map|set|list|TreeNode|ListNode|Solution|unordered_map|unordered_set|priority_queue)\b""",token,e(code,quote=False)).replace('&amp;','&')
 def h(i,name,anchor):
  return f'<h2 id="{anchor}"><b class="num">{i:02}</b>{e(name)}</h2>'
+def walkthrough(steps):
+ rows=[]
+ for i,(label,grid,msg) in enumerate(steps,1):
+  rows.append(f'<div class="walkstep"><strong>{i:02}　{e(label)}</strong><div>{cells(grid,",")}<p>{e(msg)}</p></div></div>')
+ return '<div class="walk">'+''.join(rows)+'</div>'
+
 def method(x,w,i):
- p=''.join('<p>'+e(t)+'</p>' for t in w.ps)
- return h(i,w.name,f'q{x}m{i}')+p+f'''<div class="ref"><div class="line"><span>C++17　·　解法 {i:02}</span><button class="copy">复制代码</button></div><pre tabindex="0"><code>{highlight(w.code)}</code></pre></div><div class="cost"><div class="sizes"><span>时间　<b>{e(w.time)}</b></span><span>额外空间　<b>{e(w.space)}</b></span></div><p>{e(w.why)}</p></div>'''
+ prose=h(i,w.name,f'q{x}m{i}')+''.join('<p>'+e(t)+'</p>' for t in w.ps)
+ diagram='<h3 class="walktitle">跟着示例走一遍</h3>'+walkthrough(w.diagram) if w.diagram else ''
+ code=f'''<div class="ref"><div class="line"><span>C++17　·　解法 {i:02}</span><button class="copy">复制代码</button></div><pre tabindex="0"><code>{highlight(w.code)}</code></pre></div><div class="cost"><div class="sizes"><span>时间　<b>{e(w.time)}</b></span><span>额外空间　<b>{e(w.space)}</b></span></div><p>{e(w.why)}</p></div>'''
+ return prose,diagram,code
 def lesson(d):
  x=d.x;ci,cn=chapter[x];n=len(d.ways)
  intro=f'''<div id="q{x}"><div class="unit">第 {ci:02} 章　{cn}</div><h1><span>{x}.</span>{title(x)}</h1><div class="meta">{icon(x)}<span>考点　{e(d.tags.replace("、"," · "))}</span></div><p>{e(d.task)}</p><div class="example"><div class="io">{e(d.example)}</div>{illustration(x,d.picture) or cells(d.picture,"|")}<p>{e(d.explain)}</p></div></div>'''
- body=[method(x,w,i+1) for i,w in enumerate(d.ways)]
- body[0]=intro+body[0]
- body[-1]+='<div class="note"><strong>易错点　</strong>'+e(d.trap)+'</div>'
+ body=[]
+ used=set()
+ for i,w in enumerate(d.ways,1):
+  prose,diagram,code=method(x,w,i)
+  guide=next((v for v in hints(w.code) if v not in used),None)
+  if guide:
+   used.add(guide)
+   code+='<div class="guide"><strong>C++ 阅读提示　</strong>'+guide+'</div>'
+  caption=f'<h3 class="print">解法 {i:02}　{e(w.name)}</h3>'
+  if i==1:
+   # Keep a tall example and a multi-row diagram on separate A4 pages.
+   if x in {46,79,200}:
+    body.extend([intro,prose+diagram])
+   elif x in {4,21,226,543,437,337,124,78}:
+    body.append(intro+prose)
+    code=diagram+code
+   else:
+    body.append(intro+prose+diagram)
+   body.append(caption+code)
+  elif i<n or len(w.code.splitlines())>24:
+   body.extend([prose+diagram,caption+code])
+  else:
+   body.append(prose+code)
  walk=h(n+1,d.heading,f'q{x}trace')
- frames=dots=paper=''
+ frames=dots=''
  for i,(label,grid,msg) in enumerate(d.steps,1):
   pic=cells(grid,',')
   frames+=f'<div class="frame"><h3>{i} / {len(d.steps)}　{e(label)}</h3>{pic}<p>{e(msg)}</p></div>'
   dots+=f'<button class="dot" aria-label="第 {i} 步"></button>'
-  paper+=f'<div class="walkstep"><strong>{i:02}　{e(label)}</strong><div>{pic}<p>{e(msg)}</p></div></div>'
- walk+=f'<div class="stage"><div aria-live="polite">{frames}</div><div class="controls"><span>{dots}</span><button id="prev">上一步</button><button id="next" class="primary">下一步 →</button></div></div><div class="print walk">{paper}</div>'
+ walk+=f'<div class="stage"><div aria-live="polite">{frames}</div><div class="controls"><span>{dots}</span><button id="prev">上一步</button><button id="next" class="primary">下一步 →</button></div></div><div class="print">{walkthrough(d.steps)}</div>'
+ if x in {155,160,200,79,300,64,70,416}:
+  body.append(walk)
+  walk=''
  rows=''.join(f'<tr><td>{i:02}　{e(w.name)}</td><td>{e(w.time)}</td><td>{e(w.space)}</td></tr>' for i,w in enumerate(d.ways,1))
  walk+=f'<h3>解法对照</h3><table><thead><tr><th>思路</th><th>时间</th><th>额外空间</th></tr></thead><tbody>{rows}</tbody></table>'
+ walk+='<h3>怎样选择解法？</h3><p class="tradeoff">'+e(d.conclusion)+'</p>'
+ walk+='<div class="note"><strong>易错点　</strong>'+e(d.trap)+'</div>'
  walk+=h(n+2,'合上代码，自己推一遍',f'q{x}quiz')
  questions=answers=''
  for i,(q,a) in enumerate(d.qs,1):
   walk+=f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>'
   questions+=f'<p><b>{i}.</b>　{e(q)}</p>';answers+=f'<p><b>{i}　</b>{e(a)}</p>'
  walk+=f'<div class="print quiz">{questions}<div class="solution">{answers}</div></div>'
- used=set()
- for j,w in enumerate(d.ways):
-  guide=[v for v in hints(w.code) if v not in used]
-  if guide:
-   used.add(guide[0])
-   body[j]+='<div class="guide"><strong>C++ 阅读提示　</strong>'+guide[0]+'</div>'
  body.append(walk)
- large={2,146,23,101,102,538,105,236,297,621,200,399,208,46,22,39,79,301,543,104,114,337,124,437,226,98,94}
- for j in reversed(range(n)):
-  if (j==0 and x in large) or (j==1 and x in [399,148,208,301]):
-   bef,rest=body[j].split('<div class="ref">',1)
-   body[j:j+1]=[bef,'<h3 class="print">解法 '+str(j+1)+'　'+e(d.ways[j].name)+'</h3><div class="ref">'+rest]
  sheets=''
  for i,b in enumerate(body,1):
   sheets+=f'''<article class="sheet" id="p{x}-{i}"><div class="phead"><span><b>HOT 100</b>　{ci:02}　{cn}</span><span>{x}. {title(x)}</span></div><div class="content">{b}</div><div class="pfoot"><a href="{url(x)}">原题　{url(x)[8:]}</a><span>本题 {i} / {len(body)}　　<b class="folio">C++17</b></span></div></article>'''
